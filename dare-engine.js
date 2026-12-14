@@ -493,7 +493,10 @@
     ['ffm-watchher', 'While She Watches', '{B} fucks {A} while {A} goes down on {C}.', FFM, 5, 3, ['penetration', 'oral'], [], { contacts: [C('B', 'A', ['penetration']), C('A', 'C', ['oral'])] }],
     ['a-switch', 'Switch!', 'Side by side: {A} fucks {B} while {C} fucks {D}. Whenever either woman says "switch", both pairs swap partners.', MFMF, 5, 3, ['penetration'], [], { contacts: [C('A', 'B', ['penetration'], 'swap'), C('C', 'D', ['penetration'], 'swap'), C('A', 'D', ['penetration'], 'spouse'), C('C', 'B', ['penetration'], 'spouse')] }],
     ['a-holdhands', 'Across the Bed', 'Both couples have sex side by side, {A} with {B} and {C} with {D}, and the women hold hands across the gap. The first woman to let go picks the next dare.', MFMF, 5, 3, ['penetration'], [], { contacts: [C('A', 'B', ['penetration']), C('C', 'D', ['penetration']), C('B', 'D', ['hands'])] }],
-  ].map(([id, title, text, roles, intensity, clothing, tags, props, extra = {}]) => ({ id, title, text, roles, intensity, clothing, tags, props, noTwist: true, noPlace: true, ...extra }));
+  ].map(toAct);
+  function toAct([id, title, text, roles, intensity, clothing, tags, props, extra = {}]) {
+    return { id, title, text, roles, intensity, clothing, tags, props, noTwist: true, noPlace: true, ...extra };
+  }
 
   const GEN_PLACES = [
     ['sofa', 'On the sofa'], ['bed', 'On the bed'], ['armchair', 'In the armchair'],
@@ -696,6 +699,14 @@
 
   // ---------- dealing a balanced night ----------
   let _allGen = null;
+
+  /** Add a pack of scenes (same row format as ACTS). Ids already in the library are ignored. Returns how many were added. */
+  function addScenes(rows) {
+    let n = 0;
+    for (const row of rows) { if (ACTS.some((a) => a.id === row[0])) continue; ACTS.push(toAct(row)); n++; }
+    _allGen = null; // rebuild the generated list next time it's needed
+    return n;
+  }
   const allGenerated = () => (_allGen = _allGen || generateAll());
 
   /** Every playable (dare, casting) at one level. */
@@ -953,7 +964,7 @@
     migrateV1, normalizeDeck, toV1, v1Compatible, normContacts, rulesFromCouples, relationOk,
     castings, kindOf, spouseCheck, recordPlay, undoPlay, emptyStats, nextDare, partyNext, stagePool,
     blocker, kitAllows, render, generate, generateAll, generateNight, esc, defaultDuration,
-    dealNight, substitute, levelCandidates, dealReport,
+    dealNight, substitute, levelCandidates, dealReport, addScenes,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.DareEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);
