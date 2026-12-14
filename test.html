@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>AF - TEST</title>
+<link rel="icon" type="image/png" sizes="32x32" href="https://timbob-git.github.io/AF/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee+Shade&display=swap" rel="stylesheet">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  :root { --pink:#ff0080; --cyan:#00ffff; --green:#00e08a; --warn:#ffb020; --card:rgba(20,20,20,.85); --line:rgba(0,255,255,.3); }
+  body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; background:#0a0a0a; color:#fff; min-height:100vh; display:flex; justify-content:center; align-items:flex-start; padding:20px 16px; overflow-x:hidden; }
+  body::before { content:''; position:fixed; top:-50%; left:-50%; width:200%; height:200%; pointer-events:none; z-index:0;
+    background:radial-gradient(circle, rgba(255,0,128,.1) 0%, transparent 50%), radial-gradient(circle at 80% 80%, rgba(0,255,255,.08) 0%, transparent 50%); animation:pulse 15s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { transform:scale(1) rotate(0); } 50% { transform:scale(1.1) rotate(180deg); } }
+  .container { max-width:650px; width:100%; position:relative; z-index:1; }
+  .screen { display:none; } .screen.active { display:block; }
+
+  .neon-logo { font-size:8rem; font-family:'Bungee Shade',sans-serif; letter-spacing:-8px; text-align:center; margin:3rem auto 1rem; color:var(--cyan);
+    text-shadow:0 0 7.5px rgba(0,255,255,.45), 0 0 15px rgba(0,255,255,.3), 0 0 30px rgba(0,255,255,.15); }
+  h1 { font-size:2.4rem; font-weight:900; margin:.5rem 0 1rem; text-align:center; letter-spacing:8px; text-transform:uppercase;
+    background:linear-gradient(90deg,var(--pink),var(--cyan),var(--pink)); background-size:200% auto; -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; animation:gradient 3s linear infinite; }
+  @keyframes gradient { to { background-position:200% center; } }
+  h3 { font-size:1rem; margin:1.4rem 0 .7rem; color:var(--pink); letter-spacing:2px; text-transform:uppercase; }
+  .tagline { text-align:center; color:var(--cyan); letter-spacing:2px; margin-bottom:2.5rem; opacity:.8; }
+
+  button { padding:14px 32px; background:linear-gradient(135deg,var(--pink),#ff4da6); color:#fff; border:none; border-radius:25px; font-size:.95rem; cursor:pointer; font-weight:700; letter-spacing:2px; text-transform:uppercase; box-shadow:0 0 30px rgba(255,0,128,.5); transition:all .3s; font-family:inherit; }
+  button:hover { transform:translateY(-2px); box-shadow:0 0 50px rgba(255,0,128,.8); }
+  .btn-secondary { background:rgba(20,20,20,.6); border:2px solid rgba(255,0,128,.4); color:var(--pink); box-shadow:0 0 15px rgba(255,0,128,.2); }
+  .btn-cyan { background:rgba(20,20,20,.6); border:2px solid rgba(0,255,255,.4); color:var(--cyan); box-shadow:0 0 15px rgba(0,255,255,.15); }
+  .btn-go { background:linear-gradient(135deg,#00ff88,#00ffdd); color:#002211; box-shadow:0 0 30px rgba(0,255,136,.5); }
+  .small { padding:8px 14px !important; font-size:.72rem !important; border-radius:12px !important; letter-spacing:1px; }
+  .button-row { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
+
+  label.h { display:block; margin:.9rem 0 .4rem; font-size:.75rem; color:var(--cyan); letter-spacing:2px; text-transform:uppercase; font-weight:600; }
+  input[type=text], select, textarea { width:100%; padding:11px; background:rgba(20,20,20,.8); border:2px solid var(--line); color:#fff; border-radius:14px; font-size:1rem; font-family:inherit; }
+  textarea { min-height:90px; resize:vertical; }
+  input:focus, select:focus, textarea:focus { outline:none; border-color:var(--cyan); box-shadow:0 0 20px rgba(0,255,255,.4); }
+  .panel { background:var(--card); border:2px solid rgba(255,0,128,.3); border-radius:18px; padding:16px; margin-bottom:14px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chip { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:999px; padding:5px 11px; font-size:.85rem; cursor:pointer; user-select:none; }
+  .chip input { accent-color:var(--pink); width:16px; height:16px; }
+  .muted { color:#999; font-size:.85rem; line-height:1.5; }
+  .tabs { display:flex; gap:6px; margin-bottom:14px; }
+  .tabs button { flex:1; }
+  .tabs button.on { background:rgba(0,255,255,.18); color:#fff; border-color:var(--cyan); }
+  .dare-row { padding:10px 0; border-bottom:1px solid rgba(255,255,255,.07); }
+  .dare-row:last-child { border-bottom:none; }
+  .pill { display:inline-block; font-size:.7rem; border:1px solid rgba(0,255,255,.4); color:var(--cyan); border-radius:999px; padding:1px 8px; margin:3px 4px 0 0; }
+  .pill.p { color:var(--pink); border-color:rgba(255,0,128,.45); }
+  .list { max-height:420px; overflow-y:auto; }
+
+  /* game */
+  .topbar { display:grid; grid-template-columns:repeat(5, 1fr); gap:6px; margin-bottom:10px; }
+  .topbar button { width:100%; padding:9px 2px !important; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  @media (max-width:420px) { .topbar button { font-size:.62rem !important; letter-spacing:.5px; } }
+  .stages { display:flex; gap:6px; margin-bottom:10px; }
+  .stages div { flex:1; text-align:center; font-size:.68rem; letter-spacing:1px; text-transform:uppercase; padding:6px 2px; border-radius:10px; border:1px solid rgba(0,255,255,.2); color:#777; line-height:1.4; }
+  .stages div.on { color:#fff; background:rgba(255,0,128,.22); border-color:var(--pink); box-shadow:0 0 15px rgba(255,0,128,.4); }
+  .stages div.done { color:var(--cyan); }
+  .dare-card.compact { height:auto !important; padding:20px 18px !important; }
+  .dare-card.tall { height:auto !important; min-height:430px; padding-top:60px !important; }
+  #undoBar { display:none; justify-content:center; align-items:center; gap:12px; margin:2px auto 12px; }
+  #undoBar.on { display:flex; }
+  #undoBar button { padding:8px 18px; font-size:.8rem; white-space:nowrap; letter-spacing:1px; }
+  .dare-card.compact .timer-bar { display:none; }
+  .dare-card { background:var(--card); backdrop-filter:blur(20px); border:2px solid rgba(255,0,128,.3); padding:64px 34px 96px; border-radius:25px; text-align:center; margin-bottom:1rem;
+    box-shadow:0 0 60px rgba(255,0,128,.25), inset 0 0 40px rgba(0,255,255,.05); position:relative; height:480px; display:flex; flex-direction:column; justify-content:center; overflow:hidden; }
+  .badge { position:absolute; top:18px; padding:7px 15px; border-radius:20px; font-size:.75rem; font-weight:800; letter-spacing:2px; text-transform:uppercase; }
+  #kindBadge { left:18px; background:rgba(0,255,255,.15); border:1px solid rgba(0,255,255,.45); color:var(--cyan); }
+  #lvlBadge { right:18px; background:linear-gradient(135deg,var(--pink),#ff4da6); box-shadow:0 0 20px rgba(255,0,128,.6); }
+  #toyBadge { left:50%; transform:translateX(-50%); background:rgba(255,0,128,.15); border:1px solid rgba(255,0,128,.5); color:var(--pink); }
+  .participants-turn { font-size:1rem; margin-bottom:.8rem; color:var(--cyan); text-shadow:0 0 10px rgba(0,255,255,.6); letter-spacing:2px; flex-shrink:0; }
+  .dare-text { font-size:2rem; line-height:1.7; color:#f0f0f0; font-weight:300; overflow-wrap:break-word; }
+  .dare-text b { font-weight:700; }
+  .veto { margin-top:14px; border:1px dashed var(--warn); color:var(--warn); border-radius:12px; padding:8px 12px; font-size:.9rem; flex-shrink:0; }
+  .timer-bar { position:absolute; bottom:0; left:0; right:0; display:flex; align-items:center; justify-content:space-between; padding:14px 26px; border-top:1px solid rgba(255,0,128,.2); background:rgba(10,10,10,.5); }
+  #timerDisplay { font-size:2rem; color:var(--cyan); font-weight:300; letter-spacing:3px; text-shadow:0 0 10px rgba(0,255,255,.6); }
+  .timer-bar button { padding:10px 14px; font-size:1.1rem; border-radius:12px; }
+  .main-actions { display:flex; gap:10px; justify-content:center; margin-bottom:.8rem; flex-wrap:wrap; }
+  .main-actions .big { font-size:1.05rem; padding:18px 44px; letter-spacing:3px; }
+
+  @keyframes neonFlash {
+    0% { opacity:1; filter:blur(0) brightness(1); }
+    15% { opacity:.7; filter:blur(3px) brightness(1.5); text-shadow:0 0 30px rgba(255,0,128,.8), 0 0 60px rgba(0,255,255,.6); }
+    50% { opacity:0; filter:blur(8px) brightness(2); transform:scale(.95); }
+    51% { opacity:0; transform:scale(1.05); }
+    70% { opacity:.5; filter:blur(4px) brightness(1.8); text-shadow:0 0 40px rgba(0,255,255,.9), 0 0 80px rgba(255,0,128,.7); }
+    100% { opacity:1; filter:blur(0) brightness(1); transform:scale(1); }
+  }
+  .animating { animation:neonFlash 2s ease-in-out; }
+  @keyframes cardFlash { 50% { box-shadow:0 0 120px rgba(255,0,128,.8), 0 0 200px rgba(0,255,255,.6), inset 0 0 80px rgba(255,0,128,.3); } }
+  .dare-card.flashing { animation:cardFlash 2s ease-in-out; }
+
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.94); display:none; justify-content:center; align-items:center; z-index:100; padding:16px; }
+  .modal.on { display:flex; }
+  .modal-box { background:rgba(20,20,20,.97); border:2px solid rgba(255,0,128,.4); padding:28px; border-radius:25px; max-width:560px; width:100%; max-height:85vh; overflow-y:auto; box-shadow:0 0 60px rgba(255,0,128,.4); }
+  .stat { display:flex; justify-content:space-between; background:rgba(0,255,255,.05); border:1px solid rgba(0,255,255,.2); padding:10px 14px; margin-bottom:6px; border-radius:12px; }
+  #pauseOverlay { background:#000; flex-direction:column; gap:12px; color:#666; cursor:pointer; }
+
+  @media (max-width:600px) {
+    .neon-logo { font-size:6rem; }
+    .dare-card { height:430px; padding:58px 18px 90px; }
+    .main-actions .big { padding:16px 28px; }
+    .grid2 { grid-template-columns:1fr; }
+  }
+  /* very tall phones (e.g. 1440x3120) */
+  @media (max-width:1500px) and (min-height:2500px) {
+    .neon-logo { font-size:14rem; margin:8rem auto 4rem; }
+    button { font-size:1.4rem; padding:28px 50px; }
+    .dare-card { height:900px; padding:110px 60px 140px; }
+    .stages div { font-size:1rem; }
+    .small { font-size:1rem !important; padding:14px 20px !important; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- START -->
+  <div class="screen active" id="startScreen">
+    <div class="neon-logo">AF</div>
+    <p class="tagline" id="startCouples"></p>
+    <div class="button-row">
+      <button onclick="goGame()">PLAY</button>
+      <button class="btn-secondary" onclick="goSetup()">SETUP</button>
+    </div>
+  </div>
+
+  <!-- SETUP -->
+  <div class="screen" id="setupScreen">
+    <h1>SETUP</h1>
+    <div class="tabs">
+      <button class="btn-cyan small on" data-tab="tCouples">Couples</button>
+      <button class="btn-cyan small" data-tab="tKit">Kit</button>
+      <button class="btn-cyan small" data-tab="tDares">Dares</button>
+    </div>
+
+    <div id="tCouples" class="tab">
+      <p class="muted" style="margin-bottom:12px">Set this up together before the party. The game always uses the <b>lower</b> of the two swap levels for anything between a husband and the other wife. Anything with your own spouse, and the women together, is limited only by the ticks and limits below.</p>
+      <div id="coupleList"></div>
+      <div id="playerList"></div>
+    </div>
+
+    <div id="tKit" class="tab" style="display:none">
+      <div class="panel"><label class="h" style="margin-top:0">Toys &amp; props we have tonight</label><div class="chips" id="propChips"></div></div>
+      <div class="panel"><label class="h" style="margin-top:0">Rooms &amp; furniture available</label><div class="chips" id="placeChips"></div></div>
+      <div class="panel"><label class="h" style="margin-top:0">Where dares come from</label>
+        <select id="sourceSel"><option value="both">Our deck + freshly generated dares</option><option value="deck">Our deck only</option><option value="gen">Generated only</option></select>
+      </div>
+      <div class="panel">
+        <label class="chip" style="border:none;padding:0;font-size:1rem"><input type="checkbox" id="togetherSel" onchange="together=this.checked; store.set('together', together)"> Two dares at once</label>
+        <p class="muted" style="margin:6px 0 12px">When a dare only needs two of you, the other two get their own dare at the same time, so nobody sits waiting.</p>
+        <label class="chip" style="border:none;padding:0;font-size:1rem"><input type="checkbox" id="choicesSel" onchange="choices=this.checked; store.set('choices', choices)"> Choice cards</label>
+        <p class="muted" style="margin-top:6px">About a third of single dares come with an alternative at the same level for the same people, and they pick one.</p>
+      </div>
+      <div class="panel"><label class="chip" style="border:none;padding:0;font-size:1rem"><input type="checkbox" id="drinkSel" onchange="drinkSkip=this.checked; store.set('drinkSkip', drinkSkip)"> Skipping a dare costs a drink</label>
+        <p class="muted" style="margin-top:6px">A sip at levels 1–2, two big sips at 3, a shot at 4–5. Saying no to a pairing before the dare is shown is always free, and there's always a "skip free" option.</p>
+      </div>
+    </div>
+
+    <div id="tDares" class="tab" style="display:none">
+      <div class="panel">
+        <label class="h" style="margin-top:0" id="formTitle">Add a dare</label>
+        <textarea id="dText" placeholder="Title: <M1> kisses <F2> while <F1> watches…"></textarea>
+        <p class="muted" style="margin-top:6px">Use &lt;M1&gt; &lt;M2&gt; &lt;F1&gt; &lt;F2&gt; for the people. Toys, rooms and who touches whom are worked out from the text.</p>
+        <div class="grid2">
+          <div><label class="h">Intensity</label><select id="dLevel"><option value="1">1 · Icebreaker</option><option value="2">2 · Flirty</option><option value="3">3 · Foreplay</option><option value="4">4 · Intimate</option><option value="5">5 · Full on</option></select></div>
+          <div><label class="h">Clothing</label><select id="dCloth"><option value="1">Fully clothed</option><option value="2">Underwear</option><option value="3">Naked</option></select></div>
+        </div>
+        <div class="button-row" style="margin-top:14px">
+          <button onclick="saveDare()" id="saveBtn">ADD DARE</button>
+          <button class="btn-secondary" onclick="cancelEdit()" id="cancelBtn" style="display:none">CANCEL</button>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="button-row">
+          <button class="btn-cyan small" onclick="genNight()">Generate a night</button>
+          <button class="btn-cyan small" onclick="$('#importFile').click()">Import JSON</button>
+          <button class="btn-cyan small" onclick="exportDeck()">Export JSON</button>
+          <button class="btn-cyan small" onclick="restoreDeleted()" id="restoreBtn">Restore deleted</button>
+        </div>
+        <input type="file" id="importFile" accept=".json" hidden>
+        <input type="text" id="dSearch" placeholder="Search dares…" style="margin-top:12px">
+        <p class="muted" id="deckInfo" style="margin-top:8px"></p>
+        <div class="list" id="dareList"></div>
+      </div>
+    </div>
+
+    <div class="button-row" style="margin:20px 0 40px">
+      <button class="btn-secondary" onclick="goStart()">BACK</button>
+      <button onclick="goGame()">PLAY</button>
+    </div>
+  </div>
+
+  <!-- GAME -->
+  <div class="screen" id="gameScreen">
+    <div class="topbar">
+      <button class="btn-secondary small" onclick="showStats()">Stats</button>
+      <button class="btn-secondary small" onclick="pause()">Pause</button>
+      <button class="btn-secondary small" onclick="skipLevel()" title="Skip to the next level">Skip lvl</button>
+      <button class="btn-secondary small" onclick="restartGame()">Restart</button>
+      <button class="btn-secondary small" onclick="goStart()">Exit</button>
+    </div>
+    <div class="stages" id="stageStrip"></div>
+    <div class="dare-card" id="card">
+      <div class="badge" id="kindBadge" style="display:none"></div>
+      <div class="badge" id="toyBadge" style="display:none">🚀 Toy</div>
+      <div class="badge" id="lvlBadge" style="display:none"></div>
+      <p class="participants-turn" id="turnLine"></p>
+      <div class="dare-text" id="dareText"></div>
+      <div id="vetoLine"></div>
+      <div class="timer-bar" id="timerBar" style="visibility:hidden">
+        <div style="flex:1"></div>
+        <div id="timerDisplay">00:00</div>
+        <div style="flex:1; display:flex; gap:8px; justify-content:flex-end">
+          <button class="btn-secondary" id="tPlay" onclick="toggleTimer()">▶</button>
+          <button class="btn-secondary" onclick="resetTimer(true)">↻</button>
+        </div>
+      </div>
+    </div>
+    <div class="main-actions" id="actions"></div>
+    <div id="undoBar"><span class="muted" id="undoLabel"></span><button class="btn-cyan" onclick="undo()">↶ Undo</button></div>
+    <div id="startPanels"></div>
+  </div>
+</div>
+
+<div class="modal" id="statsModal" onclick="if(event.target===this)this.classList.remove('on')">
+  <div class="modal-box">
+    <h1 style="font-size:1.6rem">STATS</h1>
+    <h3>Dares each</h3><div id="sPlays"></div>
+    <h3>Pairs</h3><div id="sPairs"></div>
+    <h3>Kinds</h3><div id="sKinds"></div>
+    <h3>Drinks to skip</h3><div id="sDrinks"></div>
+    <div class="button-row" style="margin-top:20px"><button onclick="$('#statsModal').classList.remove('on')">CLOSE</button></div>
+  </div>
+</div>
+<div class="modal" id="pauseOverlay" onclick="resume()"><div style="font-size:1.6rem;color:#fff;letter-spacing:4px">PAUSED</div><div>Tap anywhere to carry on</div></div>
+
+<script src="dare-engine.js"></script>
+<script>
+const E = window.DareEngine;
+const $ = (s) => document.querySelector(s);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('af3.' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('af3.' + k, JSON.stringify(v)); return true; } catch { return false; } },
+};
+const COLORS = ['#00d4ff', '#ff1493', '#00ff88', '#e0b0ff', '#ffd000', '#ff7a00'];
+const LIMIT_TAGS = ['anal', 'penetration', 'oral', 'spanking', 'restraint', 'blindfold', 'sensation', 'group', 'same-sex'];
+const STAGES = E.DEFAULT_STAGES;
+
+// ================= STATE =================
+let players = store.get('players', [
+  { name: 'Tim', gender: 'M', color: COLORS[0], partners: ['Emma', 'Rachel'], limits: [] },
+  { name: 'Emma', gender: 'F', color: COLORS[1], partners: ['Tim', 'Troy', 'Rachel'], limits: [] },
+  { name: 'Troy', gender: 'M', color: COLORS[2], partners: ['Emma', 'Rachel'], limits: [] },
+  { name: 'Rachel', gender: 'F', color: COLORS[3], partners: ['Tim', 'Troy', 'Emma'], limits: [] },
+]);
+let couples = store.get('couples', [{ members: ['Tim', 'Emma'], swap: 2 }, { members: ['Troy', 'Rachel'], swap: 2 }]);
+// Start with only everyday things ticked; tick the toys you actually own.
+let kit = store.get('kit', { props: ['drink', 'ice'], places: E.PLACES.slice() });
+const PROP_GROUPS = [
+  ['Toys', ['vibrator', 'wand', 'nipple-clamps', 'strap-on']],
+  ['Kink', ['crop', 'paddle', 'cuffs', 'silk-scarf', 'blindfold']],
+  ['Sensation', ['oil', 'wax', 'ice', 'feather']],
+  ['Drinks', ['drink']],
+];
+const PROP_LABELS = { vibrator: 'Vibrator', wand: 'Wand', 'nipple-clamps': 'Nipple clamps', 'strap-on': 'Strap-on', crop: 'Riding crop', paddle: 'Paddle', cuffs: 'Cuffs',
+  'silk-scarf': 'Silk scarves / ties', blindfold: 'Blindfold', oil: 'Massage oil', wax: 'Massage wax / candle', ice: 'Ice', feather: 'Feather', drink: 'Drinks / shots' };
+let source = store.get('source', 'both');
+// Deck = dares.json from the site, minus ones you deleted, with your edits applied, plus your own.
+let repoDeck = [];
+let custom = store.get('custom', []);
+// Drop saved generated dares from older versions of the generator; your own dares are kept.
+{
+  const current = new Set(E.ACTS.map((a) => a.id));
+  const kept = custom.filter((d) => d.source !== 'generated' || current.has(d.act));
+  if (kept.length !== custom.length) { custom = kept; store.set('custom', custom); }
+}
+let overrides = store.get('overrides', {});
+let hidden = new Set(store.get('hidden', []));
+const save = () => {
+  const all = { players, couples, kit, source, custom, overrides, hidden: [...hidden] };
+  const ok = Object.entries(all).every(([k, v]) => store.set(k, v));
+  if (!ok) console.warn('Could not save to this browser (private mode or storage full).');
+};
+const deck = () => repoDeck.filter((d) => !hidden.has(d.id)).map((d) => overrides[d.id] || d).concat(custom.filter((d) => !hidden.has(d.id)));
+const rules = () => ({ ...E.rulesFromCouples(couples, players), players });
+const byName = (n) => players.find((p) => p.name === n);
+const nameHtml = (p) => `<b style="color:${E.esc(p.color)};text-shadow:0 0 10px ${E.esc(p.color)}80">${E.esc(p.name)}</b>`;
+
+async function loadRepoDeck() {
+  try {
+    const r = await fetch('./dares.json', { cache: 'no-store' });
+    if (!r.ok) throw new Error(r.status);
+    repoDeck = E.normalizeDeck(await r.json());
+  } catch (e) { console.warn('No dares.json next to the page; using your saved and generated dares.', e); }
+  renderDareList(); renderStart();
+}
+
+// ================= NAVIGATION =================
+function show(id) { document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === id)); window.scrollTo(0, 0); }
+function goStart() { stopTimer(); renderStart(); show('startScreen'); }
+function goSetup() { renderSetup(); show('setupScreen'); }
+function goGame() { show('gameScreen'); renderGame(); }
+function renderStart() {
+  $('#startCouples').innerHTML = couples.map((c) => c.members.map((n) => (byName(n) ? nameHtml(byName(n)) : E.esc(n))).join(' &amp; ')).join(' · ');
+}
+
+// ================= SETUP =================
+document.querySelector('.tabs').addEventListener('click', (e) => {
+  const t = e.target.dataset.tab; if (!t) return;
+  document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
+  document.querySelectorAll('.tab').forEach((x) => (x.style.display = x.id === t ? 'block' : 'none'));
+});
+function renderSetup() { renderCouples(); renderPlayers(); renderKit(); renderDareList(); $('#sourceSel').value = source; $('#drinkSel').checked = drinkSkip; $('#togetherSel').checked = together; $('#choicesSel').checked = choices; }
+$('#sourceSel').addEventListener('change', (e) => { source = e.target.value; save(); });
+
+function renderCouples() {
+  const opts = (sel) => players.map((p) => `<option ${p.name === sel ? 'selected' : ''}>${E.esc(p.name)}</option>`).join('');
+  $('#coupleList').innerHTML = couples.map((c, i) => `
+    <div class="panel"><label class="h" style="margin-top:0">Couple ${i + 1}</label>
+      <div class="grid2">
+        <select onchange="couples[${i}].members[0]=this.value; save()">${opts(c.members[0])}</select>
+        <select onchange="couples[${i}].members[1]=this.value; save()">${opts(c.members[1])}</select>
+      </div>
+      <label class="h">How far we'll swap</label>
+      <select onchange="couples[${i}].swap=+this.value; save()">${E.SWAP_LEVELS.map((l, v) => `<option value="${v}" ${+c.swap === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    </div>`).join('');
+}
+function renderPlayers() {
+  $('#playerList').innerHTML = players.map((p, i) => `
+    <div class="panel">
+      <div class="grid2">
+        <input type="text" value="${E.esc(p.name)}" onchange="renamePlayer(${i}, this.value)">
+        <div style="display:flex; gap:8px">
+          <select onchange="players[${i}].gender=this.value; save()">${[['M', 'Man'], ['F', 'Woman'], ['X', 'Other']].map(([v, l]) => `<option value="${v}" ${p.gender === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+          <input type="color" value="${p.color}" onchange="players[${i}].color=this.value; save()" style="width:52px;height:46px;border:none;background:none">
+        </div>
+      </div>
+      <label class="h">Up for direct contact with</label>
+      <div class="chips">${players.map((o, j) => (o === p ? '' : `<label class="chip"><input type="checkbox" ${p.partners.includes(o.name) ? 'checked' : ''} onchange="toggle(players[${i}].partners, players[${j}].name, this.checked)">${E.esc(o.name)}</label>`)).join('')}</div>
+      <label class="h">Hard limits: never give me…</label>
+      <div class="chips">${LIMIT_TAGS.map((t) => `<label class="chip"><input type="checkbox" ${p.limits.includes(t) ? 'checked' : ''} onchange="toggle(players[${i}].limits, '${t}', this.checked)">${t}</label>`).join('')}</div>
+    </div>`).join('');
+}
+function toggle(arr, v, on) { const i = arr.indexOf(v); if (on && i < 0) arr.push(v); if (!on && i >= 0) arr.splice(i, 1); save(); }
+function renamePlayer(i, name) {
+  const old = players[i].name; name = name.trim() || old;
+  if (name !== old && byName(name)) { alert('Someone already has that name.'); return renderPlayers(); }
+  players.forEach((p) => { p.partners = p.partners.map((n) => (n === old ? name : n)); });
+  couples.forEach((c) => { c.members = c.members.map((n) => (n === old ? name : n)); });
+  players[i].name = name; save(); renderCouples(); renderPlayers();
+}
+function propPicker() {
+  return PROP_GROUPS.map(([group, list]) => `<label class="h">${group}</label><div class="chips">` +
+    list.map((x) => `<label class="chip"><input type="checkbox" ${kit.props.includes(x) ? 'checked' : ''} onchange="toggle(kit.props, '${x}', this.checked); kitChanged()">${PROP_LABELS[x] || x}</label>`).join('') + '</div>').join('') +
+    `<p class="muted" style="margin-top:10px" id="kitCount">${kitSummary()}</p>`;
+}
+function kitSummary() {
+  const all = deck(), ok = all.filter((d) => E.kitAllows(d, kit)).length;
+  return `${ok} of ${all.length} dares in your deck work with this kit${source !== 'deck' ? ', plus generated dares that only use what you ticked' : ''}.`;
+}
+function kitChanged() { document.querySelectorAll('#kitCount').forEach((el) => (el.textContent = kitSummary())); renderDareList(); }
+function renderKit() {
+  $('#propChips').innerHTML = propPicker();
+  $('#placeChips').innerHTML = E.PLACES.map((x) => `<label class="chip"><input type="checkbox" ${kit.places.includes(x) ? 'checked' : ''} onchange="toggle(kit.places, '${x}', this.checked); kitChanged()">${x.replace('-', ' ')}</label>`).join('');
+}
+
+// ---- dare editor ----
+let editingId = null;
+function renderDareList() {
+  if (!$('#dareList')) return;
+  const q = ($('#dSearch').value || '').toLowerCase();
+  const R = rules();
+  const all = deck();
+  const rows = all.filter((d) => !q || (d.title + ' ' + d.text + ' ' + d.tags.join(' ')).toLowerCase().includes(q));
+  $('#deckInfo').textContent = `${all.length} dares (${repoDeck.filter((d) => !hidden.has(d.id)).length} from dares.json, ${custom.filter((d) => !hidden.has(d.id)).length} yours)${hidden.size ? ` · ${hidden.size} deleted` : ''}`;
+  $('#restoreBtn').style.display = hidden.size ? '' : 'none';
+  $('#dareList').innerHTML = rows.slice(0, 250).map((d) => {
+    const c = E.castings(d, players, null, R)[0];
+    const block = c ? '' : E.blocker(d, players, kit, R);
+    return `<div class="dare-row">
+      <div>${d.title ? `<b style="color:var(--pink)">${E.esc(d.title)}</b> · ` : ''}${c ? E.render(d, c, true, R) : E.esc(d.text)}</div>
+      <div><span class="pill">L${d.intensity}</span><span class="pill">${['', 'clothed', 'underwear', 'naked'][d.clothing]}</span>${c ? `<span class="pill p">${E.KINDS[E.kindOf(d, c, R)]}</span>` : ''}${d.props.map((p) => `<span class="pill p">${p}</span>`).join('')}${d.source === 'generated' ? '<span class="pill">generated</span>' : ''}</div>
+      ${block ? `<div class="muted" style="color:var(--warn)">Won't come up: ${E.esc(block)}</div>` : ''}
+      <div class="button-row" style="justify-content:flex-start;margin-top:6px;gap:6px">
+        ${E.v1Compatible(d) ? `<button class="btn-cyan small" onclick="editDare('${E.esc(d.id)}')">Edit</button>` : ''}
+        <button class="btn-secondary small" onclick="deleteDare('${E.esc(d.id)}')">Delete</button>
+      </div></div>`;
+  }).join('') + (rows.length > 250 ? `<p class="muted">…and ${rows.length - 250} more. Search to narrow down.</p>` : '');
+}
+$('#dSearch').addEventListener('input', renderDareList);
+
+function editDare(id) {
+  const d = deck().find((x) => x.id === id); if (!d) return;
+  editingId = id;
+  $('#dText').value = E.toV1(d, 0).description;
+  $('#dLevel').value = d.intensity; $('#dCloth').value = d.clothing;
+  $('#formTitle').textContent = 'Edit dare'; $('#saveBtn').textContent = 'SAVE CHANGES'; $('#cancelBtn').style.display = '';
+  $('#dText').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+function cancelEdit() {
+  editingId = null; $('#dText').value = '';
+  $('#formTitle').textContent = 'Add a dare'; $('#saveBtn').textContent = 'ADD DARE'; $('#cancelBtn').style.display = 'none';
+}
+function saveDare() {
+  const text = $('#dText').value.trim();
+  if (!text) return alert('Write the dare first.');
+  if (!/<[MF][12]>/.test(text) && !/all four|everyone|all players/i.test(text)) return alert('Use <M1>, <F1>, etc. for who does it (or say "all four").');
+  const id = editingId || 'c' + Date.now();
+  const d = E.migrateV1({ id: 0, description: text, intensity: +$('#dLevel').value, clothingLevel: +$('#dCloth').value });
+  d.id = id; d.warnings = []; d.source = 'custom';
+  if (editingId && repoDeck.some((x) => x.id === id)) overrides[id] = d;
+  else { custom = custom.filter((x) => x.id !== id); custom.push(d); }
+  save(); cancelEdit(); renderDareList();
+}
+function deleteDare(id) {
+  if (!confirm('Delete this dare? You can restore deleted dares later.')) return;
+  hidden.add(id); save(); renderDareList();
+}
+function restoreDeleted() { hidden.clear(); save(); renderDareList(); }
+function genNight() {
+  const have = new Set(deck().map((d) => d.id));
+  const fresh = E.generateNight(STAGES, players, kit, rules()).filter((d) => !have.has(d.id));
+  custom.push(...fresh); save(); renderDareList();
+  alert(`Added ${fresh.length} generated dares that fit your couples, limits and kit.`);
+}
+$('#importFile').addEventListener('change', (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const incoming = E.normalizeDeck(JSON.parse(r.result));
+      const have = new Set(deck().map((d) => d.id));
+      const add = incoming.filter((d) => !have.has(d.id));
+      custom.push(...add); save(); renderDareList();
+      alert(`Imported ${add.length} new dares (${incoming.length - add.length} were already in your deck).`);
+    } catch (err) { alert('Could not read that file: ' + err.message); }
+  };
+  r.readAsText(f); e.target.value = '';
+});
+function exportDeck() {
+  const data = deck().map(({ warnings, ...d }) => d);
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: 'af-dares.json' });
+  document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+}
+
+// ================= GAME =================
+// A night is dealt up front: you choose how many dares each person gets at each level, the
+// dealer picks cards so everyone gets exactly that and each man is paired with each woman
+// as evenly as possible, then the cards are played in order from level 1 up.
+const LEVEL_NAMES = ['Icebreaker', 'Flirty', 'Foreplay', 'Intimate', 'Full on'];
+let plan = store.get('plan', [2, 3, 3, 3, 2]); // the custom plan
+
+// Quick start: say where things are at and how long you've got; the plan is worked out for you.
+const WHERE = [['Just getting going', 1], ['Already kissing', 2], ['Clothes are coming off', 3], ['Already swapping', 4]];
+const HOWLONG = [['30 min', 30], ['1 hour', 60], ['2 hours', 120], ['3 hours', 180]];
+// Rough minutes per card at each level, including reading it out and getting into position.
+const MIN_PER_CARD = [0, 2.5, 3, 4, 5, 7];
+let quick = store.get('quick', { where: 0, len: 1, custom: false });
+if (!HOWLONG[quick.len]) quick.len = 1;
+let drinkSkip = store.get('drinkSkip', true);
+/** Spread `total` turns each over levels start..5, a little heavier in the middle levels. */
+function makePlan(start, total) {
+  const w = { 1: 1, 2: 1.2, 3: 1.3, 4: 1.3, 5: 1 };
+  const lv = [1, 2, 3, 4, 5].filter((l) => l >= start);
+  const sw = lv.reduce((s, l) => s + w[l], 0);
+  const raw = lv.map((l) => (total * w[l]) / sw);
+  const out = raw.map((x) => Math.max(1, Math.floor(x)));
+  let left = total - out.reduce((a, b) => a + b, 0);
+  raw.map((x, i) => [x - Math.floor(x), i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0) { out[i]++; left--; } });
+  return [1, 2, 3, 4, 5].map((l) => (l < start ? 0 : out[lv.indexOf(l)]));
+}
+// Each "turn each" adds about 1.75 cards (four people, roughly 2.3 people per card).
+// Playing two dares at once saves about 20% (measured over test deals).
+const planMinutes = (p) => p.reduce((s, n, i) => s + n * 1.75 * MIN_PER_CARD[i + 1], 0) * (together ? 0.8 : 1);
+/** Turns each that best fill `minutes`, starting at level `start`. */
+function turnsFor(start, minutes) {
+  let best = 1, bd = Infinity;
+  for (let T = 1; T <= 40; T++) { const d = Math.abs(planMinutes(makePlan(start, T)) - minutes); if (d < bd) { bd = d; best = T; } }
+  return best;
+}
+const activePlan = () => (quick.custom ? plan : makePlan(WHERE[quick.where][1], turnsFor(WHERE[quick.where][1], HOWLONG[quick.len][1])));
+// Two dares played at once take one slot of time, not two.
+const roundsMinutes = (rounds) => Math.round(rounds.reduce((s, r) => s + MIN_PER_CARD[roundLevel(r)] * (r.cards.length > 1 ? 1.15 : 1), 0) / 5) * 5;
+function setQuick(k, v) { quick[k] = v; if (k !== 'custom') quick.custom = false; store.set('quick', quick); renderGame(); }
+const drinkFor = (level) => (level <= 2 ? 'a sip' : level === 3 ? 'two big sips' : 'a shot');
+
+// Game options (Setup → Kit)
+let together = store.get('together', true); // play two pair dares at the same time
+let choices = store.get('choices', true);   // some rounds offer a pick between two dares
+
+// The night is a list of rounds. A round is one dare, two dares played at the same time by
+// four different people, or a dare with an alternative the people in it can pick instead.
+//   round = { cards: [card] | [card, card], alt: card | null }
+let night = newNight();
+function newNight() { return { phase: 'start', deal: null, plan: null, rounds: [], idx: 0, used: new Set(), stats: E.emptyStats(), drinks: {}, sinceCheck: 0, skipCheck: false, note: '' }; }
+const allCards = () => night.rounds.flatMap((r) => r.cards);
+const curRound = () => night.rounds[night.idx];
+const roundLevel = (r) => r.cards[0].level;
+const turnPeople = (c) => (c.active || c.casting.people.map((p) => p.name));
+let wakeLock = null;
+async function keepAwake() { try { wakeLock = await navigator.wakeLock.request('screen'); } catch {} }
+
+function setPlan(level, delta) {
+  if (!quick.custom) { plan = activePlan().slice(); quick.custom = true; store.set('quick', quick); }
+  plan[level] = Math.max(0, Math.min(8, plan[level] + delta)); store.set('plan', plan); renderGame();
+}
+/**
+ * Turn the dealt cards into rounds.
+ * - Two dares at once: a two-person dare is paired with a nearby dare at the same level whose two
+ *   people are the other two (e.g. Tim & Rachel with Troy & Emma), so nobody sits waiting.
+ * - Choice cards: about a third of the remaining single dares get an alternative at the same level
+ *   with the same people and pairings, and they pick one. Nobody gains or loses a turn either way.
+ */
+function buildRounds(cards) {
+  const left = cards.slice(), rounds = [];
+  // only plain two-person dares: not ones that bring in someone's spouse ("Troy coaches Tim…"),
+  // since that spouse would be busy in the other dare
+  const pairable = (c) => c.casting.cast && c.people.length === 2 && !/\{[A-D]\.spouse\}|husbands?|wives|the other couple/i.test(c.dare.text);
+  while (left.length) {
+    const c = left.shift(), r = { cards: [c], alt: null };
+    if (together && pairable(c)) {
+      const j = left.findIndex((d) => d.level === c.level && pairable(d) && !d.people.some((n) => c.people.includes(n)));
+      if (j >= 0) r.cards.push(left.splice(j, 1)[0]);
+    }
+    rounds.push(r);
+  }
+  if (choices) for (const r of rounds) {
+    if (r.cards.length !== 1 || !r.cards[0].casting.cast || Math.random() > 0.35) continue;
+    const alt = E.substitute(r.cards[0], night.deal.pools, night.used);
+    if (alt) { r.alt = alt; night.used.add(alt.dare.id); }
+  }
+  return rounds;
+}
+function dealCards() {
+  const p = activePlan().slice();
+  if (!p.some((n) => n > 0)) return alert('Choose at least one dare at some level.');
+  hideUndo();
+  night = newNight(); night.plan = p; night.phase = 'dealing'; renderGame();
+  setTimeout(() => {
+    const d = E.dealNight({ perLevel: p, players, rules: rules(), kit, deck: deck(), source, recent: store.get('history', []) });
+    night.deal = d; night.used = new Set(d.cards.map((c) => c.dare.id));
+    night.rounds = buildRounds(d.cards);
+    night.phase = 'dealt'; renderGame();
+  }, 40);
+}
+function startNight() { night.idx = 0; night.skipCheck = true; keepAwake(); draw(); }
+function draw() {
+  if (night.idx >= night.rounds.length) return endNight();
+  const r = curRound(), prev = night.rounds[night.idx - 1];
+  const newLevel = prev && roundLevel(prev) !== roundLevel(r);
+  if (!night.skipCheck && (newLevel || night.sinceCheck >= 5)) { night.phase = 'checkin'; night.nextLevel = newLevel ? roundLevel(r) : 0; return renderGame(); }
+  night.skipCheck = false;
+  night.phase = 'names';
+  renderGame(true);
+}
+function showDare() { night.note = ''; night.phase = curRound().alt ? 'choose' : 'dare'; if (night.phase === 'dare') resetTimer(); renderGame(true); }
+function choose(i) {
+  const r = curRound();
+  if (i === 1) r.cards[0] = r.alt;
+  r.alt = null;
+  night.phase = 'dare'; resetTimer(); renderGame(true);
+}
+function done() {
+  snapshot('Dare done');
+  for (const c of curRound().cards) {
+    // count turns the same way the dealer does: watchers don't use one up
+    E.recordPlay(night.stats, c.dare, { ...c.casting, people: turnPeople(c).map(byName).filter(Boolean) }, c.kind);
+    // remember recent dares so the next few nights feel fresh
+    const hist = store.get('history', []).filter((a) => a !== c.act); hist.push(c.act); store.set('history', hist.slice(-120));
+  }
+  night.idx++; night.sinceCheck++; night.note = '';
+  stopTimer(); draw();
+}
+// Passing swaps that dare for another at the same level with the same people (and the same
+// pairings where possible), so the night stays balanced. In a two-at-once round only that
+// pair's dare changes. `which` is the card's position in the round.
+function pass(which = 0, prefix = '') { snapshot('Skipped'); swapCard(which, prefix); }
+function swapCard(which, prefix) {
+  stopTimer();
+  const r = curRound(), card = r.cards[which];
+  r.alt = null; // a choice round becomes a single dare once anything is skipped
+  const sub = E.substitute(card, night.deal.pools, night.used);
+  if (sub) { night.used.add(sub.dare.id); r.cards[which] = sub; night.note = prefix + 'Swapped for another dare with the same people.'; }
+  else { r.cards.splice(which, 1); night.note = prefix + 'No like-for-like swap left, so that one was dropped.'; }
+  if (!r.cards.length) { night.rounds.splice(night.idx, 1); night.skipCheck = true; const note = night.note; draw(); night.note = note; return renderGame(); }
+  night.phase = 'names'; renderGame(true);
+}
+// Drink to skip: once a dare is showing, skipping it costs whoever wants out a drink.
+// Saying no to a pairing before the dare is shown, and "skip free", always cost nothing.
+function askSkip() { stopTimer(); night.phase = 'skip'; renderGame(); }
+function takeDrink(name) {
+  const r = curRound(), which = Math.max(0, r.cards.findIndex((c) => turnPeople(c).includes(name)));
+  snapshot(`${name}'s drink`);
+  night.drinks[name] = (night.drinks[name] || 0) + 1;
+  swapCard(which, `${name} drinks ${drinkFor(roundLevel(r))} 🥃 · `);
+}
+function carryOn() { night.sinceCheck = 0; night.skipCheck = true; draw(); }
+// Back to the start screen for a fresh deal. Your names, swap levels and kit are kept.
+function restartGame() {
+  if (['names', 'choose', 'dare', 'skip', 'checkin', 'dealt'].includes(night.phase) && !confirm('Restart? This ends the current game and goes back to the start screen for a new deal.')) return;
+  stopTimer(); resume(); hideUndo();
+  night = newNight();
+  renderGame();
+  window.scrollTo(0, 0);
+}
+function skipUpcoming() {
+  const lvl = night.nextLevel;
+  while (night.idx < night.rounds.length && roundLevel(night.rounds[night.idx]) === lvl) night.idx++;
+  night.sinceCheck = 0; night.skipCheck = false; draw(); // the next level gets its own check-in
+}
+function skipLevel() {
+  if (!night.rounds.length || ['start', 'dealing', 'dealt', 'end'].includes(night.phase)) return;
+  stopTimer();
+  const lvl = roundLevel(night.rounds[night.idx] || night.rounds[night.rounds.length - 1]);
+  while (night.idx < night.rounds.length && roundLevel(night.rounds[night.idx]) <= lvl) night.idx++;
+  night.sinceCheck = 0; night.skipCheck = true; draw();
+}
+function endNight() { stopTimer(); night.phase = 'end'; renderGame(true); try { wakeLock && wakeLock.release(); } catch {} }
+
+// ---- undo: a few seconds to take back Done, a skip or a drink ----
+let undoSnap = null, undoTimer = null;
+function cloneNight(n) {
+  return { ...n, rounds: n.rounds.map((r) => ({ ...r, cards: r.cards.slice() })), used: new Set(n.used), stats: JSON.parse(JSON.stringify(n.stats)), drinks: { ...n.drinks } };
+}
+function snapshot(label) {
+  undoSnap = { night: cloneNight(night), history: store.get('history', []), label };
+  $('#undoLabel').textContent = label;
+  $('#undoBar').classList.add('on');
+  clearTimeout(undoTimer); undoTimer = setTimeout(hideUndo, 8000);
+}
+function hideUndo() { clearTimeout(undoTimer); undoSnap = null; const b = $('#undoBar'); if (b) b.classList.remove('on'); }
+function undo() {
+  if (!undoSnap) return;
+  stopTimer();
+  night = undoSnap.night; store.set('history', undoSnap.history);
+  hideUndo();
+  if (night.phase === 'dare') resetTimer();
+  renderGame(true);
+}
+function pause() { stopTimer(); $('#pauseOverlay').classList.add('on'); }
+function resume() { $('#pauseOverlay').classList.remove('on'); }
+
+// ---- rendering the card ----
+function setBadges(round) {
+  const kb = $('#kindBadge'), lb = $('#lvlBadge'), tb = $('#toyBadge');
+  if (!round) { kb.style.display = lb.style.display = tb.style.display = 'none'; return; }
+  const cs = round.cards;
+  kb.textContent = cs.length > 1 ? '2 at once' : round.alt ? 'Your choice' : (E.KINDS[cs[0].kind] || cs[0].kind); kb.style.display = '';
+  lb.textContent = 'Lvl ' + roundLevel(round); lb.style.display = '';
+  const toy = [...new Set(cs.flatMap((c) => c.dare.props.filter((p) => E.TOY_PROPS.includes(p))))];
+  tb.textContent = toy.length ? '🚀 ' + toy[0].replace('-', ' ') : ''; tb.style.display = toy.length ? '' : 'none';
+}
+const pairNames = (c) => (c.casting.cast ? c.casting.people.map(nameHtml).join(' &amp; ') : 'Everyone');
+const pairText = (c) => (c.casting.cast ? c.casting.people.map((p) => p.name).join(' & ') : 'everyone');
+const SAME_TIME = '<div class="muted" style="font-size:.45em;letter-spacing:3px;text-transform:uppercase;margin:.5em 0">and at the same time</div>';
+// Two dares at once and choice cards carry more text, so the card grows instead of shrinking the words.
+const isTall = () => ['choose', 'dare'].includes(night.phase) && curRound() && (curRound().cards.length > 1 || (night.phase === 'choose' && curRound().alt));
+function dareBlock(c, R, label) {
+  return `<div style="margin:.2em 0">${label ? `<div style="color:var(--cyan);font-size:.6em;letter-spacing:3px;margin-bottom:.2em">${label}</div>` : ''}` +
+    (c.dare.title ? `<div style="color:var(--pink);font-size:.55em;letter-spacing:3px;text-transform:uppercase;margin-bottom:.3em">${E.esc(c.dare.title)}</div>` : '') +
+    E.render(c.dare, c.casting, true, R) + '</div>';
+}
+let screenToken = 0; // bumps on every render so late animation callbacks can't overwrite a newer screen
+function flash(fn) {
+  const t = $('#dareText'), turn = $('#turnLine'), card = $('#card');
+  const tok = screenToken;
+  [t, turn].forEach((el) => { el.classList.remove('animating'); void el.offsetWidth; el.classList.add('animating'); });
+  card.classList.remove('flashing'); void card.offsetWidth; card.classList.add('flashing');
+  setTimeout(() => { if (tok !== screenToken) return; fn(); fitText(); }, 1000);
+  setTimeout(() => { t.classList.remove('animating'); turn.classList.remove('animating'); card.classList.remove('flashing'); }, 2000);
+}
+let rollIv = null;
+/** Slot-machine roll; `groups` is one list of people per dare in the round. */
+function rollNames(groups) {
+  const el = $('#dareText');
+  el.style.fontSize = groups.length > 1 ? '2rem' : '2.6rem';
+  let n = 0;
+  clearInterval(rollIv);
+  const randomName = () => nameHtml(players[Math.floor(Math.random() * players.length)]);
+  const iv = rollIv = setInterval(() => {
+    el.innerHTML = groups.map((g) => g.map(randomName).join(' &amp; ')).join(SAME_TIME);
+    if (++n >= 18) { clearInterval(iv); el.innerHTML = groups.map((g) => g.map(nameHtml).join(' &amp; ')).join(SAME_TIME); fitText(); }
+  }, 80);
+}
+function fitText() {
+  const card = $('#card'), t = $('#dareText');
+  const cs = getComputedStyle(card);
+  const avail = card.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - $('#turnLine').offsetHeight - $('#vetoLine').offsetHeight - 30;
+  let lo = 0.8, hi = 2.8;
+  for (let i = 0; i < 20; i++) { const mid = (lo + hi) / 2; t.style.fontSize = mid + 'rem'; if (t.scrollHeight <= avail) lo = mid; else hi = mid; }
+  t.style.fontSize = lo * 0.98 + 'rem';
+}
+
+function renderGame(animate) {
+  screenToken++;
+  clearInterval(rollIv);
+  if (night.phase !== 'dare') { $('#dareText').classList.remove('animating'); $('#turnLine').classList.remove('animating'); $('#card').classList.remove('flashing'); }
+  const R = rules();
+  // level strip: progress through the dealt cards
+  const playing = ['names', 'choose', 'dare', 'skip', 'checkin'].includes(night.phase);
+  const curLvl = playing && curRound() ? roundLevel(curRound()) : 0;
+  $('#stageStrip').innerHTML = [1, 2, 3, 4, 5].map((l) => {
+    const inLvl = night.rounds.filter((r) => roundLevel(r) === l);
+    const doneN = night.rounds.slice(0, night.idx).filter((r) => roundLevel(r) === l).length;
+    const cls = l === curLvl ? 'on' : (playing || night.phase === 'end') && inLvl.length && doneN === inLvl.length ? 'done' : '';
+    const sub = night.rounds.length ? (l === curLvl ? `${Math.min(doneN + 1, inLvl.length)}/${inLvl.length}` : `${inLvl.length} rounds`) : `${activePlan()[l - 1]} each`;
+    return `<div class="${cls}">L${l} ${LEVEL_NAMES[l - 1]}<br>${sub}</div>`;
+  }).join('');
+  const turn = $('#turnLine'), text = $('#dareText'), veto = $('#vetoLine'), acts = $('#actions');
+  $('#timerBar').style.visibility = night.phase === 'dare' ? 'visible' : 'hidden';
+  veto.innerHTML = night.note ? `<div class="muted" style="margin-top:10px">${E.esc(night.note)}</div>` : '';
+  let a = '', panels = '';
+
+  if (night.phase === 'start') {
+    setBadges(null);
+    // compact header so the level and duration choices sit right at the top of the screen
+    turn.textContent = 'Tonight';
+    text.innerHTML = couples.map((c) => c.members.map((n) => (byName(n) ? nameHtml(byName(n)) : E.esc(n))).join(' &amp; ')).join(' · ') +
+      `<div class="muted" style="margin-top:8px;font-size:.85rem">Swapping: <b>${E.SWAP_LEVELS[R.swapLevel]}</b> · agree your safeword out loud</div>`;
+    text.style.fontSize = '1.3rem';
+    a = ''; // the Deal button sits under the choices
+    const ap = activePlan(), from = ap.findIndex((n) => n > 0) + 1;
+    const tile = (on, label, sub, click) => `<button class="${on ? 'btn-go' : 'btn-cyan'}" style="padding:16px 10px;border-radius:16px;letter-spacing:1px;text-transform:none;font-size:1rem" onclick="${click}">${label}${sub ? `<br><span style="font-size:.75rem;opacity:.75;font-weight:400">${sub}</span>` : ''}</button>`;
+    panels = `<div class="panel">
+      <label class="h" style="margin-top:0;color:var(--pink)">Where are we?</label>
+      <div class="grid2">${WHERE.map(([t], i) => tile(!quick.custom && quick.where === i, t, `starts at level ${WHERE[i][1]}`, `setQuick('where',${i})`)).join('')}</div>
+      <label class="h">How long have we got?</label>
+      <div class="grid2">${HOWLONG.map(([t, m], i) => { const s = WHERE[quick.where][1], n = makePlan(s, turnsFor(s, m)).reduce((x, y) => x + y, 0); return tile(!quick.custom && quick.len === i, t, `${n} turn${n === 1 ? '' : 's'} each`, `setQuick('len',${i})`); }).join('')}</div>
+      <p class="muted" style="margin-top:12px">${quick.custom ? 'Using your custom plan' : `Dealing levels ${from}–5`}: ${ap.reduce((x, y) => x + y, 0)} turns each, about ${Math.round(planMinutes(ap) / 5) * 5} min.</p>
+      <div class="button-row" style="margin-top:14px"><button class="big" style="width:100%" onclick="dealCards()">DEAL THE CARDS</button></div></div>
+      <details class="panel" ${quick.custom ? 'open' : ''}><summary class="h" style="color:var(--cyan);cursor:pointer">Custom plan</summary>
+      <p class="muted">Set the exact number of turns each at every level. Everyone gets exactly this many, and each man is paired with each woman as evenly as possible.</p>
+      ${[0, 1, 2, 3, 4].map((i) => `<div style="display:flex;align-items:center;gap:10px;margin-top:10px">
+        <div style="flex:1"><b style="color:var(--cyan)">Level ${i + 1}</b> <span class="muted">${LEVEL_NAMES[i]}</span></div>
+        <button class="btn-secondary small" onclick="setPlan(${i},-1)">−</button>
+        <div style="min-width:64px;text-align:center"><b style="font-size:1.3rem">${ap[i]}</b> <span class="muted">each</span></div>
+        <button class="btn-secondary small" onclick="setPlan(${i},1)">+</button></div>`).join('')}</details>
+      <details class="panel"><summary class="h" style="color:var(--cyan);cursor:pointer">Tonight's kit</summary>
+      <p class="muted">Untick anything you don't have; dares that need it won't be dealt.</p>${propPicker()}</details>`;
+  } else if (night.phase === 'dealing') {
+    setBadges(null);
+    turn.textContent = '';
+    text.innerHTML = 'Shuffling and dealing…'; text.style.fontSize = '1.8rem';
+  } else if (night.phase === 'dealt') {
+    setBadges(null);
+    const rep = night.deal.report;
+    turn.textContent = 'Cards dealt';
+    const both = night.rounds.filter((r) => r.cards.length > 1).length, alts = night.rounds.filter((r) => r.alt).length;
+    text.innerHTML = `<b style="font-size:2.4rem;color:var(--pink)">${rep.total}</b> dares for tonight<div class="muted" style="font-size:1rem">about ${roundsMinutes(night.rounds)} min · ${night.rounds.length} rounds${both ? ` · ${both} played two at once` : ''}${alts ? ` · ${alts} choice${alts > 1 ? 's' : ''}` : ''}</div><div class="muted" style="margin-top:10px;font-size:.95rem">${Object.entries(rep.kinds).map(([k, v]) => `${E.KINDS[k] || k} ${v}`).join(' · ')}</div>`;
+    text.style.fontSize = '1.6rem';
+    a = `<button class="btn-go big" onclick="startNight()">START THE NIGHT</button><button class="btn-secondary" onclick="dealCards()">RE-DEAL</button><button class="btn-cyan" onclick="night = newNight(); renderGame()">CHANGE PLAN</button>`;
+    const cell = (v, want) => `<td style="text-align:center;padding:4px 6px;${want !== undefined && v !== want ? 'color:var(--warn);font-weight:700' : ''}">${v}</td>`;
+    panels = `<div class="panel"><label class="h" style="margin-top:0;color:var(--pink)">Turns each</label>
+      <table style="width:100%;border-collapse:collapse;font-size:.9rem"><tr><td></td>${[1, 2, 3, 4, 5].map((l) => `<td class="muted" style="text-align:center">L${l}</td>`).join('')}<td class="muted" style="text-align:center">All</td></tr>
+      ${players.map((p) => { const pl = rep.perLevel[p.name] || [0, 0, 0, 0, 0]; return `<tr><td>${nameHtml(p)}</td>${pl.map((v, i) => cell(v, night.plan[i])).join('')}${cell(rep.plays[p.name] || 0)}</tr>`; }).join('')}</table>
+      <label class="h">Who's with whom</label>
+      ${Object.entries(rep.pairs).sort((x, y) => y[1] - x[1]).map(([k, v]) => { const [a1, b1] = k.split('|').map(byName); const tag = R.spouseOf[a1.name] === b1.name ? 'spouses' : a1.gender === b1.gender ? 'girls' : 'swap'; return `<div class="stat"><span>${nameHtml(a1)} &amp; ${nameHtml(b1)} <span class="muted">${tag}</span></span><span>${v}</span></div>`; }).join('')}
+      ${night.deal.shortfalls.length ? `<p class="muted" style="color:var(--warn);margin-top:10px">Couldn't fully match the plan: ${E.esc(night.deal.shortfalls.join('; '))}. Tick more kit, or let generated dares in (Setup → Kit).</p>` : ''}
+      <p class="muted" style="margin-top:10px">Passing a dare swaps in another with the same people, so the balance holds.</p></div>`;
+  } else if (night.phase === 'names') {
+    const r = curRound(), cs = r.cards;
+    setBadges(r);
+    turn.textContent = cs.length > 1 ? 'Two dares at once' : r.alt ? 'Your choice coming up' : 'Ready to see your dare?';
+    const sc = [...new Set(cs.flatMap((c) => E.spouseCheck(c.dare, c.casting, R)))].map(byName).filter(Boolean);
+    if (sc.length) veto.innerHTML += `<div class="veto">${sc.map(nameHtml).join(' &amp; ')}: happy with ${cs.length > 1 ? 'these pairings' : 'this pairing'}? Saying no here is always free.</div>`;
+    if (cs.every((c) => c.casting.cast)) rollNames(cs.map((c) => c.casting.people));
+    else { text.innerHTML = `<span style="color:var(--cyan);font-weight:600;text-shadow:0 0 20px rgba(0,255,255,.8)">Everyone!</span>`; text.style.fontSize = '3rem'; }
+    a = `<button class="btn-go big" onclick="showDare()">${sc.length ? 'WE\'RE GOOD · SHOW' : cs.length > 1 ? 'SHOW THE DARES' : 'SHOW DARE'}</button>` +
+      (cs.length > 1 ? cs.map((c, i) => `<button class="btn-secondary small" onclick="pass(${i})">Not ${E.esc(pairText(c))}</button>`).join('') : `<button class="btn-secondary" onclick="pass(0)">NOT THIS ONE</button>`);
+  } else if (night.phase === 'choose') {
+    const r = curRound();
+    setBadges(r);
+    turn.textContent = `${pairText(r.cards[0])}: pick one together`;
+    text.innerHTML = dareBlock(r.cards[0], R, 'A') + '<div class="muted" style="font-size:.5em;margin:.5em 0">or</div>' + dareBlock(r.alt, R, 'B');
+    text.style.fontSize = '1.15rem';
+    a = `<button class="big" onclick="choose(0)">DO A</button><button class="big" onclick="choose(1)">DO B</button>` +
+      (drinkSkip ? `<button class="btn-secondary" onclick="askSkip()">🍹 NEITHER · DRINK</button>` : `<button class="btn-secondary" onclick="pass(0)">NEITHER</button>`);
+  } else if (night.phase === 'dare') {
+    const r = curRound(), cs = r.cards;
+    const html = cs.length > 1 ? cs.map((c) => dareBlock(c, R)).join(SAME_TIME) : dareBlock(cs[0], R);
+    if (isTall()) { turn.textContent = ''; text.innerHTML = html; text.style.fontSize = '1.15rem'; }
+    else flash(() => { turn.textContent = ''; text.innerHTML = html; });
+    const skipBtns = drinkSkip ? `<button class="btn-secondary" onclick="askSkip()">🍹 DRINK TO SKIP</button>`
+      : cs.length > 1 ? cs.map((c, i) => `<button class="btn-secondary small" onclick="pass(${i})">Pass ${E.esc(pairText(c))}'s (free)</button>`).join('') : `<button class="btn-secondary" onclick="pass(0)">PASS (FREE)</button>`;
+    a = `<button class="big" onclick="done()">${cs.length > 1 ? 'BOTH DONE · NEXT' : 'DONE · NEXT'}</button>` + skipBtns;
+  } else if (night.phase === 'skip') {
+    const r = curRound(), cs = r.cards;
+    setBadges(r);
+    turn.textContent = cs.length > 1 ? 'Skip one of these?' : 'Skip this one?';
+    const who = [...new Set(cs.flatMap(turnPeople))].map(byName).filter(Boolean);
+    text.innerHTML = `Whoever wants out takes <b style="color:var(--pink)">${drinkFor(roundLevel(r))}</b> 🥃<div class="muted" style="margin-top:12px;font-size:.95rem">Tap who's drinking. ${cs.length > 1 ? 'Only their dare changes' : "You'll get another dare with the same people"}.</div>`;
+    text.style.fontSize = '1.7rem';
+    const back = r.alt ? 'choose' : 'dare';
+    a = who.map((p) => `<button class="btn-secondary" style="border-color:${E.esc(p.color)};color:${E.esc(p.color)}" onclick="takeDrink(${JSON.stringify(p.name).replace(/"/g, '&quot;')})">${E.esc(p.name)}</button>`).join('') +
+      `<button class="btn-cyan" onclick="night.phase='${back}'; renderGame()">BACK</button>` +
+      cs.map((c, i) => `<button class="btn-secondary small" style="opacity:.75" onclick="pass(${i})">${cs.length > 1 ? `Skip ${E.esc(pairText(c))}'s free` : 'No thanks · skip free'}</button>`).join('');
+  } else if (night.phase === 'checkin') {
+    setBadges(null);
+    const nl = night.nextLevel;
+    turn.textContent = 'Check-in';
+    text.innerHTML = `Each couple, take a minute together.<br>Everyone still having fun?` +
+      (nl ? `<div class="muted" style="margin-top:14px;font-size:.95rem">Next up: <b style="color:var(--pink)">Level ${nl} · ${LEVEL_NAMES[nl - 1]}</b></div>` : '');
+    text.style.fontSize = '1.7rem';
+    a = `<button class="btn-go big" onclick="carryOn()">THUMBS UP</button>${nl ? `<button class="btn-secondary" onclick="skipUpcoming()">SKIP LEVEL ${nl}</button>` : ''}<button class="btn-cyan" onclick="endNight()">CALL IT</button>`;
+  } else if (night.phase === 'end') {
+    setBadges(null);
+    turn.textContent = "That's the night";
+    text.innerHTML = `Swap back.<br>Each couple gets some time alone together.<div class="muted" style="margin-top:14px;font-size:.95rem">Tomorrow, ask each other: favourite moment? Anything to skip next time?</div>`;
+    text.style.fontSize = '1.8rem';
+    a = `<button class="btn-cyan" onclick="showStats()">STATS</button><button onclick="night = newNight(); renderGame()">NEW NIGHT</button>`;
+  }
+  acts.innerHTML = a;
+  $('#startPanels').innerHTML = panels;
+  $('#card').classList.toggle('compact', night.phase === 'start');
+  $('#card').classList.toggle('tall', !!isTall());
+  if (!['dare', 'names', 'start', 'choose'].includes(night.phase)) fitText();
+}
+
+// ---- timer ----
+let tSec = 0, tInt = null;
+function resetTimer() { stopTimer(); const r = curRound(); tSec = r ? Math.max(...r.cards.map((c) => c.dare.duration || 60)) : 60; renderTimer(); }
+function toggleTimer() {
+  if (tInt) { stopTimer(); return renderTimer(); }
+  if (!tSec) resetTimer();
+  tInt = setInterval(() => { tSec = Math.max(0, tSec - 1); renderTimer(); if (!tSec) { stopTimer(); renderTimer(); beep(); } }, 1000);
+  renderTimer();
+}
+function stopTimer() { if (tInt) clearInterval(tInt); tInt = null; }
+function renderTimer() {
+  const d = $('#timerDisplay');
+  d.textContent = `${String(Math.floor(tSec / 60)).padStart(2, '0')}:${String(tSec % 60).padStart(2, '0')}`;
+  d.style.color = tSec <= 10 && tInt ? '#ff4444' : 'var(--cyan)';
+  $('#tPlay').textContent = tInt ? '⏸' : '▶';
+}
+function beep() {
+  try { const ac = new (window.AudioContext || window.webkitAudioContext)(), o = ac.createOscillator(), g = ac.createGain(); o.connect(g); g.connect(ac.destination); o.frequency.value = 800; g.gain.setValueAtTime(.3, ac.currentTime); g.gain.exponentialRampToValueAtTime(.01, ac.currentTime + .5); o.start(); o.stop(ac.currentTime + .5); } catch {}
+}
+
+// ---- stats ----
+function showStats() {
+  const s = night.stats;
+  const row = (l, r) => `<div class="stat"><span>${l}</span><span>${r}</span></div>`;
+  const none = '<p class="muted">Nothing yet.</p>';
+  $('#sPlays').innerHTML = Object.entries(s.plays).filter(([, c]) => c > 0).sort((a, b) => b[1] - a[1]).map(([n, c]) => row(byName(n) ? nameHtml(byName(n)) : E.esc(n), c)).join('') || none;
+  $('#sPairs').innerHTML = Object.entries(s.pairs).filter(([, c]) => c > 0).sort((a, b) => b[1] - a[1]).map(([k, c]) => row(k.split('|').map((n) => (byName(n) ? nameHtml(byName(n)) : E.esc(n))).join(' &amp; '), c)).join('') || none;
+  $('#sKinds').innerHTML = Object.entries(s.kinds).filter(([, c]) => c > 0).map(([k, c]) => row(E.KINDS[k] || k, c)).join('') || none;
+  $('#sDrinks').innerHTML = Object.entries(night.drinks).sort((a, b) => b[1] - a[1]).map(([n, c]) => row(byName(n) ? nameHtml(byName(n)) : E.esc(n), c + ' 🥃')).join('') || '<p class="muted">Nobody yet.</p>';
+  $('#statsModal').classList.add('on');
+}
+
+window.addEventListener('resize', () => { if ($('#gameScreen').classList.contains('active')) fitText(); });
+renderStart();
+loadRepoDeck();
+</script>
+</body>
+</html>
