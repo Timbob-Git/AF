@@ -26,7 +26,7 @@
     ['g3m-kneeling', 'Kneeling', '{B} kneels in front of {A} and {C} and takes them in her mouth one after the other, while they stroke her hair and wait their turn.', MMF, 4, 3, ['oral'], [], { contacts: [C('B', 'A', ['oral']), C('B', 'C', ['oral'])] }],
     ['g3m-lieback', 'Lie Back', '{B} lies back. {A} goes down on her while she strokes {C}, and {C} plays with her nipples.', MMF, 4, 3, ['oral', 'hands'], [], { contacts: [C('A', 'B', ['oral']), C('B', 'C', ['hands'])] }],
     ['g3m-ridetaste', 'Ride and Taste', '{B} rides {A}, leaning forward to take {C} in her mouth, and sets the pace for both of them.', MMF, 5, 3, ['penetration', 'oral'], [], { contacts: [C('A', 'B', ['penetration']), C('B', 'C', ['oral'])] }],
-    ['g3m-fiveeach', 'Five Each', '{A} and {C} take turns with {B}, five slow strokes each, back and forth, until she decides who finishes.', MMF, 5, 3, ['penetration'], [], { contacts: [C('A', 'B', ['penetration']), C('C', 'B', ['penetration'])] }],
+    ['g3m-fiveeach', 'Five Each', '{A} and {C} take turns with {B}, five slow strokes each, back and forth, for three minutes. Then everyone stops.', MMF, 5, 3, ['penetration'], [], { contacts: [C('A', 'B', ['penetration']), C('C', 'B', ['penetration'])] }],
     ['g3m-watchme', 'Watch Me', '{A} fucks {B} slowly while {C} lies beside her, kissing her and stroking her clit.', MMF, 5, 3, ['penetration', 'kissing', 'hands'], [], { contacts: [C('A', 'B', ['penetration']), C('C', 'B', ['kissing', 'hands'])] }],
     ['g3m-spoonkiss', 'Spoon and Kiss', '{B} lies on her side. {A} takes her from behind while {C} lies facing her, kissing her and playing with her breasts.', MMF, 5, 3, ['penetration', 'kissing', 'hands'], [], { contacts: [C('A', 'B', ['penetration']), C('C', 'B', ['kissing', 'hands'])] }],
 
@@ -42,9 +42,9 @@
     ['g3f-twoseats', 'Two Seats', "{A} sits on {B}'s face while {C} rides his hand, and the two women kiss.", FFM, 4, 3, ['oral', 'hands', 'kissing'], [], { contacts: [C('A', 'B', ['oral']), C('B', 'C', ['hands']), C('A', 'C', ['kissing'])] }],
     ['g3f-herthenhim', 'Her, Then Him', "{A} goes down on {C} while {B} kisses {C}'s breasts. Halfway through, {A} and {B} swap.", FFM, 4, 3, ['oral', 'kissing'], [], { contacts: [C('A', 'C', ['oral', 'kissing']), C('B', 'C', ['oral', 'kissing'])] }],
     ['g3f-turns', 'Take Turns', '{B} lies back while {A} and {C} take turns going down on him. Whoever is waiting kisses him, and every handover is a kiss between the women.', FFM, 4, 3, ['oral', 'kissing'], [], { contacts: [C('A', 'B', ['oral', 'kissing']), C('C', 'B', ['oral', 'kissing']), C('A', 'C', ['kissing'])] }],
-    ['g3f-handover', 'Handover', '{A} rides {B} while {C} kneels beside them, kissing {A} and touching her, until {A} hands {B} over to {C}.', FFM, 5, 3, ['penetration', 'kissing', 'hands'], [], { contacts: [C('A', 'B', ['penetration']), C('C', 'B', ['penetration']), C('A', 'C', ['kissing', 'hands'])] }],
+    ['g3f-handover', 'Handover', '{A} rides {B} while {C} kneels beside them, kissing {A} and touching her. After two minutes, {A} hands {B} over to {C} for two more.', FFM, 5, 3, ['penetration', 'kissing', 'hands'], [], { contacts: [C('A', 'B', ['penetration']), C('C', 'B', ['penetration']), C('A', 'C', ['kissing', 'hands'])] }],
     ['g3f-lapride', 'Lap Ride', '{B} sits on the sofa. {A} rides him facing away while {C} kneels in front of her, kissing and licking her.', FFM, 5, 3, ['penetration', 'oral'], [], { contacts: [C('A', 'B', ['penetration']), C('C', 'A', ['oral', 'kissing'])] }],
-    ['g3f-switch', 'Switch', '{B} fucks {C} while {A} lies beside her, kissing her and playing with her breasts, until {C} says "switch" and it\'s {A}\'s turn.', FFM, 5, 3, ['penetration', 'kissing', 'hands'], [], { contacts: [C('B', 'C', ['penetration']), C('B', 'A', ['penetration']), C('A', 'C', ['kissing', 'hands'])] }],
+    ['g3f-switch', 'Switch', '{B} fucks {C} while {A} lies beside her, kissing her and playing with her breasts, for two minutes, then it\'s {A}\'s turn for two more.', FFM, 5, 3, ['penetration', 'kissing', 'hands'], [], { contacts: [C('B', 'C', ['penetration']), C('B', 'A', ['penetration']), C('A', 'C', ['kissing', 'hands'])] }],
 
     // ===================== All four (the men never touch each other) =====================
     ['g4-circle', 'Kiss Circle', 'Sit in a circle: {A}, {B}, {C}, {D}. Pass one long kiss all the way round, twice, slower the second time.', MFMF, 1, 1, ['kissing'], [], { contacts: [C('A', 'B', ['kissing']), C('B', 'C', ['kissing']), C('C', 'D', ['kissing']), C('D', 'A', ['kissing'])] }],
@@ -57,13 +57,13 @@
     ['g4-handsacross', 'Hands Across', 'Side by side: {A} goes down on {B} while {C} goes down on {D}, and the women hold hands across the gap.', MFMF, 4, 3, ['oral'], [], { contacts: [C('A', 'B', ['oral']), C('C', 'D', ['oral']), C('B', 'D', ['hands'])] }],
     ['g4-switchoral', 'Switch!', 'The women sit on the edge of the sofa. {A} goes down on {B} and {C} on {D}. Whenever either woman says "switch", the men swap.', MFMF, 4, 3, ['oral'], [], { contacts: [C('A', 'B', ['oral']), C('C', 'D', ['oral']), C('A', 'D', ['oral']), C('C', 'B', ['oral'])] }],
     ['g4-watchus', 'Watch Us', '{B} and {D} kiss and touch each other while {A} goes down on {B} and {C} goes down on {D}.', MFMF, 4, 3, ['oral', 'kissing', 'hands'], [], { contacts: [C('A', 'B', ['oral']), C('C', 'D', ['oral']), C('B', 'D', ['kissing', 'hands'])] }],
-    ['g4-halfway', 'Halfway Swap', 'Side by side: {A} with {B} and {C} with {D}. Halfway through, swap partners, and finish with whoever you end up with.', MFMF, 5, 3, ['penetration'], [], { contacts: [C('A', 'B', ['penetration']), C('C', 'D', ['penetration']), C('A', 'D', ['penetration']), C('C', 'B', ['penetration'])] }],
+    ['g4-halfway', 'Halfway Swap', 'Side by side for four minutes: {A} with {B} and {C} with {D}. At two minutes, swap partners. Stop when the timer goes.', MFMF, 5, 3, ['penetration'], [], { contacts: [C('A', 'B', ['penetration']), C('C', 'D', ['penetration']), C('A', 'D', ['penetration']), C('C', 'B', ['penetration'])] }],
     ['g4-kissacross', 'Kiss Across', '{A} takes {B} from behind while {C} takes {D} from behind, and the two women kiss each other the whole time.', MFMF, 5, 3, ['penetration', 'kissing'], [], { contacts: [C('A', 'B', ['penetration']), C('C', 'D', ['penetration']), C('B', 'D', ['kissing'])] }],
     ['g4-ridetogether', 'Ride Together', 'The men lie side by side. {B} rides {A} and {D} rides {C}, holding hands and keeping exactly the same pace.', MFMF, 5, 3, ['penetration'], [], { contacts: [C('A', 'B', ['penetration']), C('C', 'D', ['penetration']), C('B', 'D', ['hands'])] }],
 
     // ===================== Follow-on stories (one dare in steps) =====================
     ['arc-unwrap', 'Unwrapped', "{A} kisses {B} slowly and takes off one piece of {B}'s clothing.", ANY2, 3, 2, ['kissing', 'hands'], [], {
-      steps: ["Keep going: {A} takes off everything else, kissing every bit of skin {A:they} uncovers.", "Keep going: {A} uses {A:their} hand on {B} until {B:they} asks for more."] }],
+      steps: ["Keep going: {A} takes off everything else, kissing every bit of skin {A:they} uncovers.", "Keep going: {A} uses {A:their} hand on {B} for one minute."] }],
     ['arc-massage', 'The Massage', "{B} lies face down. {A} massages {B}'s shoulders and back, slowly and firmly.", ANY2, 4, 3, ['hands', 'oral'], [], {
       steps: ["Keep going: {A} works down to {B}'s thighs, then between them.", "Keep going: {B} turns over, and {A} goes down on {B}."] }],
     ['arc-blind', 'In the Dark', 'Blindfold {B}. {A} kisses {B} everywhere except the lips.', ANY2, 4, 3, ['kissing', 'hands', 'oral'], ['blindfold'], {
@@ -71,11 +71,11 @@
     ['arc-ice', 'Ice, Then Fire', "{A} trails an ice cube from {B}'s neck down {B:their} body.", ANY2, 4, 3, ['sensation', 'hands', 'oral'], ['ice'], {
       steps: ['Keep going: {A} follows the same path with warm hands.', 'Keep going: and then with {A:their} mouth, all the way down.'] }],
     ['arc-stroke', 'Slowly Undone', "{A} strokes {B} through his underwear.", XM, 4, 2, ['hands', 'oral'], [], {
-      steps: ['Keep going: underwear off. Long, slow strokes.', "Keep going: {A} finishes with {A:their} mouth."] }],
+      steps: ['Keep going: underwear off. Long, slow strokes.', "Keep going: {A} switches to {A:their} mouth for one minute, then stops."] }],
     ['arc-fingers', 'Slowly Opened', '{A} touches {B} over her underwear, slow circles.', XF, 4, 2, ['hands', 'oral'], [], {
       steps: ['Keep going: underwear off, fingers inside.', "Keep going: {A} adds {A:their} tongue."] }],
-    ['arc-tease', 'The Tease', '{A} goes down on {B} until she is close.', MF, 5, 3, ['oral', 'hands', 'penetration'], [], {
-      steps: ['Keep going: he stops, and teases her with the tip of his cock.', 'Keep going: when she begs, he slides inside and takes her slowly.'] }],
+    ['arc-tease', 'The Tease', '{A} goes down on {B} for one minute.', MF, 5, 3, ['oral', 'hands', 'penetration'], [], {
+      steps: ['Keep going: he stops, and teases her with the tip of his cock.', 'Keep going: he slides inside and takes her slowly, for two minutes.'] }],
     ['arc-ride', 'Her Pace', '{B} straddles {A} and kisses him, grinding slowly.', MF, 5, 3, ['kissing', 'hands', 'penetration'], [], {
       steps: ['Keep going: she reaches down and strokes him against her.', 'Keep going: she takes him inside and rides him at her own pace.'] }],
     ['arc-s-nod', 'With a Nod', "{A} kisses {B}'s neck while {B.spouse} watches.", ANY2, 4, 3, ['kissing', 'hands', 'oral'], [], {

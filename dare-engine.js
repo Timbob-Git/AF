@@ -79,7 +79,20 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const pairKey = (a, b) => [a, b].sort().join('|');
   const detect = (text, dict) => Object.keys(dict).filter((k) => dict[k].test(text));
-  const defaultDuration = (lvl) => [60, 90, 120, 180, 300][Math.max(0, Math.min(4, lvl - 1))];
+  // Every dare runs to a fixed time and then stops, so the night lasts. Shorter at the top levels.
+  const defaultDuration = (lvl) => [60, 90, 120, 150, 180][Math.max(0, Math.min(4, lvl - 1))];
+  /** Longest time a dare's own words give ("for two minutes", "for exactly three minutes"), in seconds; 0 if none. */
+  function secsFromText(text) {
+    const N = { a: 1, one: 1, two: 2, three: 3, four: 4, five: 5 };
+    let best = 0;
+    for (const m of String(text).matchAll(/\b(a|one|two|three|four|five|\d+)\s+minutes?\b/gi)) {
+      const n = /\d/.test(m[1]) ? +m[1] : N[m[1].toLowerCase()];
+      if (n) best = Math.max(best, n * 60);
+    }
+    return Math.min(best, 600);
+  }
+  // Dares whose total time is more than any single number in their words ("two minutes each", "for two more").
+  const SECS = { threepositions: 180, 'ffm-turns': 240, 'p5s-handback': 240, 'g3f-handover': 240, 'g3f-switch': 240, 'p4-yourchoice': 120, 'p3-hundred': 70, showtell: 120 };
   const spouseSlots = (text) => uniq([...String(text).matchAll(/\{([A-D])\.spouse\}/g)].map((m) => m[1]));
 
   /** Accepts old [a, b] pairs or {a, b, tags, rel} objects. */
@@ -144,7 +157,7 @@
       id: 'd' + c.id, title, text, roles, everyone, contacts,
       intensity: Number(c.intensity) || 1, clothing: Number(c.clothingLevel) || 1,
       props, places: detect(text, PLACES), tags: uniq(tags),
-      duration: defaultDuration(Number(c.intensity) || 1), source: 'deck', warnings,
+      duration: secsFromText(text) || defaultDuration(Number(c.intensity) || 1), source: 'deck', warnings,
     };
   }
 
@@ -390,7 +403,7 @@
     ['dryrun', 'Dry Run', '{B} straddles {A} in underwear and grinds slowly to one song, hands on {A}\'s chest. Neither of you can touch below the waist.', ANY2, 2, 2, ['hands'], [], { secs: 210 }],
     ['featherlight', 'Feather Light', 'Blindfold {B}. {A} traces a feather or fingertips over {B}\'s body for one minute; then {B} names the spot that felt best, and {A} kisses it.', ANY2, 2, 2, ['sensation', 'kissing'], ['blindfold']],
     ['icepath', 'Ice Path', '{A} drags an ice cube from {B}\'s neck down over {B:their} stomach to the waistband and follows the trail of water with {A:their} tongue.', ANY2, 2, 2, ['sensation', 'kissing'], ['ice']],
-    ['throughlace', 'Through the Lace', '{A} strokes {B} through {B:their} underwear with two fingers, so slowly that {B:they} has to beg for more pressure, and {A} only gives it when {B:they} says please.', ANY2, 2, 2, ['hands'], []],
+    ['throughlace', 'Through the Lace', '{A} strokes {B} through {B:their} underwear with two fingers for one minute, so slowly that {B:they} has to ask for more pressure, and {A} only gives a little more each time {B:they} says please.', ANY2, 2, 2, ['hands'], []],
     ['dialup', 'Turn It Up', '{A} runs the vibrator over {B}\'s underwear on the lowest setting. It only goes up a notch when {B:they} asks, and {B:they} has to ask nicely.', ANY2, 2, 2, ['hands'], ['vibrator']],
     ['navel', 'Body Shot', '{B} lies back. {A} pours a little drink into {B}\'s navel, drinks it, and then kisses all the way up to {B}\'s mouth.', ANY2, 2, 2, ['kissing'], ['drink']],
     ['chain', 'Tug', '{A} puts the nipple clamps on {B}, then kisses {B} deeply, giving the chain a tiny tug every time {B} moans.', ANY2, 2, 2, ['hands'], ['nipple-clamps']],
@@ -411,22 +424,22 @@
 
     // ================= LEVEL 3 · Foreplay (hands and toys on bare skin, kink) =================
     ['handinside', 'Hand Inside', '{A} slides one hand inside {B}\'s underwear and teases slowly while kissing {B}. The underwear stays on the whole time.', ANY2, 3, 2, ['hands', 'kissing'], []],
-    ['fullbuzz', 'Full Buzz', '{A} holds the vibrator against {B} through {B:their} underwear and turns it up one notch every 20 seconds until {B} squirms.', ANY2, 3, 2, ['hands'], ['vibrator']],
+    ['fullbuzz', 'Full Buzz', '{A} holds the vibrator against {B} through {B:their} underwear for one minute, turning it up one notch every 20 seconds.', ANY2, 3, 2, ['hands'], ['vibrator']],
     ['hotbreath', 'Hot Breath', '{A} kisses and breathes hot air over {B}\'s underwear, slowly and teasingly, but never pulls it aside.', ANY2, 3, 2, ['kissing', 'oral'], []],
-    ['blindhands', 'Blind Hands', 'Blindfold {A}. {A} has to find {B} and undress {B:them} by touch alone, then use {A:their} hands on {B} until {B:they} says stop.', ANY2, 3, 2, ['hands'], ['blindfold']],
-    ['edge3', 'Three Times', '{A} uses {A:their} hand on {B} and brings {B} right to the edge three times, stopping completely every time {B:they} gets close.', ANY2, 3, 3, ['hands'], []],
+    ['blindhands', 'Blind Hands', 'Blindfold {A}. {A} has to find {B} and undress {B:them} by touch alone, then use {A:their} hands on {B} for two minutes.', ANY2, 3, 2, ['hands'], ['blindfold']],
+    ['edge3', 'Two Slow Minutes', '{A} uses {A:their} hand on {B} for two minutes, slow and steady, changing rhythm every 30 seconds. When the timer goes, stop dead.', ANY2, 3, 3, ['hands'], []],
     ['showme', 'Show Me', '{B} takes {A}\'s hand and shows {A} exactly how {B:they} likes to be touched. Then {B:they} lets go, and {A} has to copy it perfectly.', ANY2, 3, 3, ['hands'], []],
     ['showtell', 'Show and Tell', '{B} touches {B:them}self while {A} watches from close up and isn\'t allowed to touch. After one minute {A} takes over and has to pick up exactly where {B} left off.', ANY2, 3, 3, ['hands'], [], { secs: 120 }],
     ['eyecontactvibe', 'Don\'t Look Away', '{A} holds the vibrator on {B} and turns it up every 20 seconds. {B} has to keep eye contact; if {B:they} looks away, it goes back down to the lowest setting.', ANY2, 3, 3, ['hands'], ['vibrator']],
     ['steadyhand', 'Steady Hand', '{B} holds a full drink while {A} presses the wand against {B}\'s clit. If she spills a drop, the wand comes off for ten seconds.', XF, 3, 3, ['hands'], ['wand', 'drink']],
-    ['fireice', 'Fire and Ice', '{A} alternates an ice cube and {A:their} warm mouth down {B}\'s chest and stomach, stops just short, and finishes with {A:their} hand.', ANY2, 3, 3, ['sensation', 'hands', 'kissing'], ['ice']],
+    ['fireice', 'Fire and Ice', '{A} alternates an ice cube and {A:their} warm mouth down {B}\'s chest and stomach, stops just short, and ends with a minute of {A:their} hand.', ANY2, 3, 3, ['sensation', 'hands', 'kissing'], ['ice']],
     ['drip', 'Drip', '{B} lies face down. {A} drips warm massage wax from a height onto {B}\'s back and the backs of {B:their} thighs, then rubs it in with slow, firm hands.', ANY2, 3, 3, ['sensation', 'hands'], ['wax']],
     ['ten', 'Ten', '{B} bends over the bed naked. {A} gives ten strokes of the crop, alternating soft and hard, and soothes each one with a warm hand.', ANY2, 3, 3, ['spanking'], ['crop']],
     ['paddle', 'Paddle & Kiss', '{A} gives {B} one paddle stroke, then one kiss wherever {B} chooses, back and forth ten times.', ANY2, 3, 3, ['spanking', 'kissing'], ['paddle']],
     ['stillhips', 'Don\'t Move', '{A} strokes {B}\'s cock slowly with oil. {B} isn\'t allowed to move his hips; if he does, {A} stops and starts again from the beginning.', XM, 3, 3, ['hands'], ['oil']],
     ['more', 'Say More', '{A} slides two fingers inside {B} and curls them slowly, watching her face. {A} only changes the pace when {B} says "more".', XF, 3, 3, ['hands'], []],
     ['between', 'Between', '{B} oils up her breasts and {A} slides his cock between them while she holds them together and looks up at him.', { A: 'M', B: 'F' }, 3, 3, ['hands'], ['oil']],
-    ['tied3', 'Everywhere But There', '{A} ties {B}\'s wrists with a silk scarf, then touches {B} everywhere except where {B:they} wants it most, until {B:they} asks for it out loud.', ANY2, 3, 3, ['hands', 'restraint'], ['silk-scarf']],
+    ['tied3', 'Everywhere But There', '{A} ties {B}\'s wrists with a silk scarf, then for two minutes touches {B} everywhere except where {B:they} wants it most. Each time {B:they} asks out loud, {B:they} gets ten seconds there.', ANY2, 3, 3, ['hands', 'restraint'], ['silk-scarf']],
     ['s-coach', 'Coach', '{B.spouse} sits right beside {B} and coaches {A} on exactly how to touch {B}: faster, slower, there.', ANY2, 3, 3, ['hands'], [], { rel: 'swap' }],
     ['s-holdhand', 'Hold My Hand', '{A} fingers {B} while {B} holds {B.spouse}\'s hand and keeps looking at {B.spouse} the whole time.', MF, 3, 3, ['hands'], [], { rel: 'swap' }],
     ['g-sharedbuzz', 'Shared Buzz', '{A} and {B} lie face to face and hold one vibrator between them, pressed against both, while they kiss.', FF, 3, 3, ['hands', 'kissing'], ['vibrator']],
@@ -436,7 +449,7 @@
     ['mmf-attention', 'Double Attention', '{A} fingers {B} while {C} kisses her and plays with her nipples.', MMF, 3, 3, ['hands', 'kissing'], [], { contacts: [C('A', 'B', ['hands']), C('C', 'B', ['kissing', 'hands'])] }],
     ['mmf-handsfull', 'Both Hands Full', '{B} strokes {A} and {C} at the same time, one in each hand, and has to keep the same rhythm on both.', MMF, 3, 3, ['hands'], [], { contacts: [C('B', 'A', ['hands']), C('B', 'C', ['hands'])] }],
     ['mmf-inside', 'His Hand, His Mouth', '{A} slips a hand inside {B}\'s underwear while {C} kisses her neck and breasts.', MMF, 3, 2, ['hands', 'kissing'], [], { contacts: [C('A', 'B', ['hands']), C('C', 'B', ['kissing'])] }],
-    ['ffm-race', 'Stroke Race', '{A} and {C} take turns stroking {B} for 30 seconds each. Whoever is stroking when he begs them to stop wins a favour from the other.', FFM, 3, 3, ['hands'], [], { contacts: [C('A', 'B', ['hands']), C('C', 'B', ['hands'])] }],
+    ['ffm-race', 'Stroke Race', '{A} and {C} take turns stroking {B}, 30 seconds each, for two minutes. He names whose turn he liked best, and the winner gets a favour from the other.', FFM, 3, 3, ['hands'], [], { contacts: [C('A', 'B', ['hands']), C('C', 'B', ['hands'])] }],
     ['ffm-shared', 'Shared', '{A} and {C} stroke {B} together, four hands on him, while they kiss each other.', FFM, 3, 3, ['hands', 'kissing'], [], { contacts: [C('A', 'B', ['hands']), C('C', 'B', ['hands']), C('A', 'C', ['kissing'])] }],
     ['ffm-inside', 'Both Hands In', '{A} and {C} each slip a hand inside {B}\'s underwear while kissing each other.', FFM, 3, 2, ['hands', 'kissing'], [], { contacts: [C('A', 'B', ['hands']), C('C', 'B', ['hands']), C('A', 'C', ['kissing'])] }],
     ['a-copy', 'Copy Her', 'Side by side: {B} strokes {A} while {D} strokes {C}. The women have to match each other\'s rhythm exactly, and the men can call out "faster" only once each.', MFMF, 3, 3, ['hands'], [], { contacts: [C('B', 'A', ['hands'], 'swap'), C('D', 'C', ['hands'], 'swap')] }],
@@ -445,15 +458,15 @@
     // ================= LEVEL 4 · Intimate (oral, toys inside, edging) =================
     ['tasting', 'Tasting Menu', '{A} goes down on {B} with three different moves for 30 seconds each: slow licks, quick flicks and deep kisses. {B} picks the winner, and {A} does that one until the timer runs out.', ANY2, 4, 3, ['oral'], [], { secs: 180 }],
     ['nohandsoral', 'Hands Behind Your Back', '{A} goes down on {B} with {A:their} hands clasped behind {A:their} back, while {B} sets the pace with a hand in {A}\'s hair.', ANY2, 4, 3, ['oral'], []],
-    ['notyet4', 'Not Yet', '{A} goes down on {B} and stops completely every time {B:they} gets close. After three stops, {B:they} decides whether to finish now or save it for later.', ANY2, 4, 3, ['oral'], []],
+    ['notyet4', 'Save It', '{A} goes down on {B} slowly for two minutes, then stops completely. The rest is saved for later.', ANY2, 4, 3, ['oral'], []],
     ['blindtaste', 'Blind Taste', 'Blindfold {B}. {A} switches between {A:their} tongue, fingers and an ice cube on {B}, and {B} has to guess which is which. Every wrong guess means another ten seconds of {A}\'s tongue.', ANY2, 4, 3, ['oral', 'hands', 'sensation'], ['blindfold', 'ice']],
     ['coldhot', 'Cold & Hot', '{A} holds ice in {A:their} mouth until it\'s cold, then takes {B}\'s cock deep and lets it warm up slowly.', XM, 4, 3, ['oral'], ['ice']],
     ['kneel', 'Kneel', '{B} stands against the wall while {A} kneels and goes down on {B:them}, hands on {B:their} hips, eyes up the whole time.', ANY2, 4, 3, ['oral'], [], { places: ['wall'] }],
     ['throne', 'Throne', '{B} sits on {A}\'s face and sets the pace. {A}\'s hands stay on {B}\'s hips and only move when {B} moves them.', XF, 4, 3, ['oral'], []],
     ['sixtynine', 'Sixty-Nine', '{A} and {B} go down on each other in a 69. Whoever makes the other stop to catch their breath first wins.', ANY2, 4, 3, ['oral'], []],
-    ['tiponly', 'Tip Only', '{A} licks only the head of {B}\'s cock, slowly and wetly, and isn\'t allowed any deeper until {B:they} begs.', XM, 4, 3, ['oral'], []],
+    ['tiponly', 'Tip Only', '{A} licks only the head of {B}\'s cock, slowly and wetly, for one minute. No deeper allowed.', XM, 4, 3, ['oral'], []],
     ['buzzinside', 'Fill Up', '{A} slides the vibrator inside {B} and works it slowly while kissing {B:them} deeply.', XF, 4, 3, ['penetration'], ['vibrator']],
-    ['tonguebuzz', 'Tongue & Buzz', '{A} goes down on {B} while holding the vibrator on her clit, and only stops when her legs start shaking.', XF, 4, 3, ['oral'], ['vibrator']],
+    ['tonguebuzz', 'Tongue & Buzz', '{A} goes down on {B} for two minutes while holding the vibrator on her clit, and stops when the timer goes.', XF, 4, 3, ['oral'], ['vibrator']],
     ['tiptease', 'Tip Tease', '{A} rubs the tip of his cock up and down {B}, teasing her clit, but isn\'t allowed to slip inside however much she asks.', MF, 4, 3, ['hands'], []],
     ['tiedtease', 'Tied & Teased', '{A} ties {B}\'s wrists to the headboard with a silk scarf, then gives {B:them} a slow blowjob that {B} can\'t do anything about.', { A: 'any', B: 'M' }, 4, 3, ['oral', 'restraint'], ['silk-scarf']],
     ['backdoor', 'All of Her', '{A} licks {B}\'s pussy and then her ass while she bends forward over the sofa arm, moving back and forth as she asks.', XF, 4, 3, ['oral', 'anal'], []],
@@ -469,30 +482,30 @@
     ['ffm-relay', 'Relay', '{A} and {C} take turns going down on {B}, switching every 20 seconds and kissing each other at every handover.', FFM, 4, 3, ['oral', 'kissing'], [], { contacts: [C('A', 'B', ['oral']), C('C', 'B', ['oral']), C('A', 'C', ['kissing'])] }],
     ['ffm-faceandmouth', 'Face & Mouth', '{A} sits on {B}\'s face while {C} goes down on him, and the two women kiss over him.', FFM, 4, 3, ['oral', 'kissing'], [], { contacts: [C('A', 'B', ['oral']), C('C', 'B', ['oral']), C('A', 'C', ['kissing'])] }],
     ['a-swapback', 'Swap Back', 'Side by side on the bed: {B} goes down on {A} while {D} goes down on {C}. Halfway through, the women swap back to their own husbands.', MFMF, 4, 3, ['oral'], [], { contacts: [C('B', 'A', ['oral'], 'swap'), C('D', 'C', ['oral'], 'swap'), C('B', 'C', ['oral'], 'spouse'), C('D', 'A', ['oral'], 'spouse')] }],
-    ['a-daisy', 'Daisy Chain', 'Daisy chain on the bed: {A} goes down on {B}, {B} on {C}, {C} on {D} and {D} on {A}. Nobody stops until everyone has been asked "more?"', MFMF, 4, 3, ['oral'], [], { contacts: [C('A', 'B', ['oral']), C('B', 'C', ['oral']), C('C', 'D', ['oral']), C('D', 'A', ['oral'])] }],
+    ['a-daisy', 'Daisy Chain', 'Daisy chain on the bed: {A} goes down on {B}, {B} on {C}, {C} on {D} and {D} on {A}. Two minutes, then everyone stops.', MFMF, 4, 3, ['oral'], [], { contacts: [C('A', 'B', ['oral']), C('B', 'C', ['oral']), C('C', 'D', ['oral']), C('D', 'A', ['oral'])] }],
 
     // ================= LEVEL 5 · Full on (intercourse) =================
     ['slowmo', 'Slow Motion', '{A} fucks {B} in slow motion, one stroke every three seconds for a full minute. After that, {B} sets the speed for the rest.', MF, 5, 3, ['penetration'], [], { secs: 240 }],
-    ['threepositions', 'Three Positions', '{A} and {B} have sex in three positions for one minute each. {B} picks them, and they finish in the last one.', MF, 5, 3, ['penetration'], [], { secs: 240 }],
+    ['threepositions', 'Three Positions', '{A} and {B} have sex in three positions for one minute each. {B} picks them, and when the third minute is up, they stop.', MF, 5, 3, ['penetration'], [], { secs: 180 }],
     ['handsup', 'Hands Up', '{B} rides {A} while holding his wrists above his head. He only gets his hands back when she places them where she wants them.', MF, 5, 3, ['penetration', 'restraint'], []],
     ['reflection', 'Reflection', 'In front of the mirror, {A} takes {B} from behind while she watches herself, and he has to hold her eyes in the reflection the whole time.', MF, 5, 3, ['penetration'], [], { places: ['mirror'] }],
     ['notyet5', 'Not Yet', '{A} fucks {B}, but has to stop and pull out every time she says "not yet". She decides when it\'s finally allowed.', MF, 5, 3, ['penetration'], []],
     ['cuffed', 'Cuffed', '{A} cuffs {B}\'s wrists behind her back, spanks her twice, then takes her from behind.', MF, 5, 3, ['penetration', 'restraint', 'spanking'], ['cuffs']],
     ['counter', 'Counter Top', '{A} lifts {B} onto the kitchen counter and she wraps her legs around him. He fucks her slowly and doesn\'t stop kissing her.', MF, 5, 3, ['penetration', 'kissing'], [], { places: ['kitchen'] }],
-    ['blindride', 'Blind Ride', 'Blindfold {A}. {B} climbs on and rides him, changing pace without warning. He can\'t touch her until she places his hands.', MF, 5, 3, ['penetration'], ['blindfold']],
-    ['plusone', 'Plus One', '{A} fucks {B} while she holds the vibrator on her clit, and he isn\'t allowed to come before she does.', MF, 5, 3, ['penetration'], ['vibrator']],
+    ['blindride', 'Blind Ride', 'Blindfold {A}. {B} climbs on and rides him for two minutes, changing pace without warning. He can\'t touch her until she places his hands.', MF, 5, 3, ['penetration'], ['blindfold']],
+    ['plusone', 'Plus One', '{A} fucks {B} for three minutes while she holds the vibrator on her clit. When the timer goes, both stop.', MF, 5, 3, ['penetration'], ['vibrator']],
     ['stairs5', 'The Stairs', '{B} kneels on the stairs, leaning forward, while {A} takes her from behind, one hand on her hip and one in her hair.', MF, 5, 3, ['penetration'], [], { places: ['stairs'] }],
     ['s-position', 'Spouse\'s Choice', '{A} fucks {B} while {B.spouse} watches from close by and chooses every position change.', MF, 5, 3, ['penetration'], [], { rel: 'swap' }],
     ['s-frontrow', 'Front Row', '{A} fucks {B} while {B.spouse} sits close enough to kiss {B}, and does so whenever they like.', MF, 5, 3, ['penetration'], [], { rel: 'swap' }],
     ['s-pace', 'Spouse Sets the Pace', '{A} fucks {B} while {B.spouse} claps out the rhythm, and {A} has to match it exactly, however slow or fast it goes.', MF, 5, 3, ['penetration'], [], { rel: 'swap' }],
     ['mmf-bothends', 'Both Ends', '{A} takes {B} from behind while she goes down on {C}, and the men aren\'t allowed to rush her.', MMF, 5, 3, ['penetration', 'oral'], [], { contacts: [C('A', 'B', ['penetration']), C('B', 'C', ['oral'])] }],
     ['mmf-ridereach', 'Ride & Reach', '{B} rides {A} while stroking and kissing {C}, never breaking the kiss.', MMF, 5, 3, ['penetration', 'hands', 'kissing'], [], { contacts: [C('A', 'B', ['penetration']), C('B', 'C', ['hands', 'kissing'])] }],
-    ['mmf-herrules', 'Her Rules', '{A} and {C} take turns fucking {B}, switching every minute, and she decides who finishes.', MMF, 5, 3, ['penetration'], [], { contacts: [C('A', 'B', ['penetration']), C('C', 'B', ['penetration'])] }],
+    ['mmf-herrules', 'Her Rules', '{A} and {C} take turns fucking {B}, switching every minute, for four minutes. Then everyone stops.', MMF, 5, 3, ['penetration'], [], { contacts: [C('A', 'B', ['penetration']), C('C', 'B', ['penetration'])] }],
     ['ffm-ridesit', 'Ride & Sit', '{A} rides {B} while {C} sits on his face, and the two women kiss each other over him.', FFM, 5, 3, ['penetration', 'oral', 'kissing'], [], { contacts: [C('A', 'B', ['penetration']), C('C', 'B', ['oral']), C('A', 'C', ['kissing'])] }],
     ['ffm-turns', 'Two Minutes Each', '{A} and {C} take turns riding {B}, two minutes each, while whoever is waiting kisses and touches whoever is riding.', FFM, 5, 3, ['penetration', 'kissing', 'hands'], [], { contacts: [C('A', 'B', ['penetration']), C('C', 'B', ['penetration']), C('A', 'C', ['kissing', 'hands'])] }],
     ['ffm-watchher', 'While She Watches', '{B} fucks {A} while {A} goes down on {C}.', FFM, 5, 3, ['penetration', 'oral'], [], { contacts: [C('B', 'A', ['penetration']), C('A', 'C', ['oral'])] }],
     ['a-switch', 'Switch!', 'Side by side: {A} fucks {B} while {C} fucks {D}. Whenever either woman says "switch", both pairs swap partners.', MFMF, 5, 3, ['penetration'], [], { contacts: [C('A', 'B', ['penetration'], 'swap'), C('C', 'D', ['penetration'], 'swap'), C('A', 'D', ['penetration'], 'spouse'), C('C', 'B', ['penetration'], 'spouse')] }],
-    ['a-holdhands', 'Across the Bed', 'Both couples have sex side by side, {A} with {B} and {C} with {D}, and the women hold hands across the gap. The first woman to let go picks the next dare.', MFMF, 5, 3, ['penetration'], [], { contacts: [C('A', 'B', ['penetration']), C('C', 'D', ['penetration']), C('B', 'D', ['hands'])] }],
+    ['a-holdhands', 'Across the Bed', 'Both couples have sex side by side for three minutes, {A} with {B} and {C} with {D}, and the women hold hands across the gap. The first woman to let go picks the next dare.', MFMF, 5, 3, ['penetration'], [], { contacts: [C('A', 'B', ['penetration']), C('C', 'D', ['penetration']), C('B', 'D', ['hands'])] }],
   ].map(toAct);
   function toAct([id, title, text, roles, intensity, clothing, tags, props, extra = {}]) {
     return { id, title, text, roles, intensity, clothing, tags, props, noTwist: true, noPlace: true, ...extra };
@@ -592,7 +605,7 @@
       places: act.places ? act.places.slice() : place.id ? [place.id] : [],
       tags: uniq([...act.tags, ...(tw.tags || []), ...(Object.keys(roles).length > 2 ? ['group'] : []),
         ...(real.some((c) => roles[c.a] === 'F' && roles[c.b] === 'F') || (fCount >= 2 && act.roles.A === 'F' && act.roles.B === 'F') ? ['same-sex'] : [])]),
-      duration: act.secs || defaultDuration(intensity),
+      duration: act.secs || SECS[act.id] || secsFromText(act.text) || defaultDuration(intensity),
       ...(act.steps ? { steps: act.steps.slice() } : {}), // follow-on parts of the same dare
       source: 'generated',
       warnings: [],
@@ -953,13 +966,27 @@
   }
 
   /** A like-for-like replacement for a passed card: same level, same pairs, else same people. */
-  function substitute(card, pools, usedIds) {
-    const pool = (pools[card.level] || []).filter((c) => !usedIds.has(c.dare.id) && c.dare.clothing <= card.dare.clothing);
+  /**
+   * opts.minClothing: the group's current clothing stage; never go back below it.
+   * opts.maxClothing: how far it may go (default: the card's own stage).
+   * opts.avoidActs: scenes already in tonight's deal.
+   * Prefers the lowest stage that fits, so nobody is undressed sooner than needed.
+   */
+  function substitute(card, pools, usedIds, opts = {}) {
+    const min = opts.minClothing || 0, max = opts.maxClothing || card.dare.clothing, avoid = opts.avoidActs || new Set();
+    const pool = (pools[card.level] || []).filter((c) => !usedIds.has(c.dare.id) && !avoid.has(c.act) && c.dare.clothing <= max && c.dare.clothing >= min);
     const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+    // same clothing stage as the card if possible; otherwise the lowest stage that fits
+    const lowest = (list) => {
+      const same = list.filter((c) => c.dare.clothing === card.dare.clothing);
+      if (same.length) return pick(same);
+      const lo = Math.min(...list.map((c) => c.dare.clothing));
+      return pick(list.filter((c) => c.dare.clothing === lo));
+    };
     const exact = pool.filter((c) => same(c.pairs, card.pairs) && same(c.people, card.people));
-    if (exact.length) return pick(exact);
+    if (exact.length) return lowest(exact);
     const people = pool.filter((c) => same(c.people, card.people));
-    return people.length ? pick(people) : null;
+    return people.length ? lowest(people) : null;
   }
 
   const api = {
@@ -968,7 +995,7 @@
     migrateV1, normalizeDeck, toV1, v1Compatible, normContacts, rulesFromCouples, relationOk,
     castings, kindOf, spouseCheck, recordPlay, undoPlay, emptyStats, nextDare, partyNext, stagePool,
     blocker, kitAllows, render, generate, generateAll, generateNight, esc, defaultDuration,
-    dealNight, substitute, levelCandidates, dealReport, addScenes,
+    dealNight, substitute, levelCandidates, dealReport, addScenes, secsFromText,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.DareEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);
