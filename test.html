@@ -156,7 +156,14 @@
         <label class="chip" style="border:none;padding:0;font-size:1rem"><input type="checkbox" id="togetherSel" onchange="together=this.checked; store.set('together', together)"> Two dares at once</label>
         <p class="muted" style="margin:6px 0 12px">When a dare only needs two of you, the other two get their own dare at the same time, so nobody sits waiting.</p>
         <label class="chip" style="border:none;padding:0;font-size:1rem"><input type="checkbox" id="choicesSel" onchange="choices=this.checked; store.set('choices', choices)"> Choice cards</label>
-        <p class="muted" style="margin-top:6px">About a third of single dares come with an alternative at the same level for the same people, and they pick one.</p>
+        <p class="muted" style="margin:6px 0 12px">About a third of single dares come with an alternative at the same level for the same people, and they pick one.</p>
+        <label class="chip" style="border:none;padding:0;font-size:1rem"><input type="checkbox" id="streaksSel" onchange="streaks=this.checked; store.set('streaks', streaks)"> Stay swapped for a few rounds</label>
+        <p class="muted" style="margin:6px 0 12px">Swapped pairs stay together for up to three rounds in a row, carrying straight on without resetting.</p>
+        <label class="chip" style="border:none;padding:0;font-size:1rem"><input type="checkbox" id="mirrorsSel" onchange="mirrors=this.checked; store.set('mirrors', mirrors)"> Same dare, side by side</label>
+        <p class="muted" style="margin:6px 0 12px">Sometimes both pairs get the same dare at the same time. First pair to stop loses.</p>
+        <label class="h" style="margin-top:4px">Private-room rounds</label>
+        <select id="roomSel" onchange="roomMinutes=+this.value; store.set('roomMinutes', roomMinutes)"><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="20">20 minutes</option></select>
+        <p class="muted" style="margin-top:6px">One round late in the night where each swapped pair goes to a different room. Only if both couples allow it in Setup → Couples.</p>
       </div>
       <div class="panel"><label class="chip" style="border:none;padding:0;font-size:1rem"><input type="checkbox" id="drinkSel" onchange="drinkSkip=this.checked; store.set('drinkSkip', drinkSkip)"> Skipping a dare costs a drink</label>
         <p class="muted" style="margin-top:6px">A sip at levels 1–2, two big sips at 3, a shot at 4–5. Saying no to a pairing before the dare is shown is always free, and there's always a "skip free" option.</p>
@@ -243,6 +250,7 @@
 
 <script src="dare-engine.js"></script>
 <script src="scenes-pack2.js"></script>
+<script src="scenes-pack3.js"></script>
 <script>
 const E = window.DareEngine;
 const $ = (s) => document.querySelector(s);
@@ -318,7 +326,7 @@ document.querySelector('.tabs').addEventListener('click', (e) => {
   document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
   document.querySelectorAll('.tab').forEach((x) => (x.style.display = x.id === t ? 'block' : 'none'));
 });
-function renderSetup() { renderCouples(); renderPlayers(); renderKit(); renderDareList(); $('#sourceSel').value = source; $('#drinkSel').checked = drinkSkip; $('#togetherSel').checked = together; $('#choicesSel').checked = choices; }
+function renderSetup() { renderCouples(); renderPlayers(); renderKit(); renderDareList(); $('#sourceSel').value = source; $('#drinkSel').checked = drinkSkip; $('#togetherSel').checked = together; $('#choicesSel').checked = choices; $('#streaksSel').checked = streaks; $('#mirrorsSel').checked = mirrors; $('#roomSel').value = String(roomMinutes); }
 $('#sourceSel').addEventListener('change', (e) => { source = e.target.value; save(); });
 
 function renderCouples() {
@@ -331,6 +339,8 @@ function renderCouples() {
       </div>
       <label class="h">How far we'll swap</label>
       <select onchange="couples[${i}].swap=+this.value; save()">${E.SWAP_LEVELS.map((l, v) => `<option value="${v}" ${+c.swap === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <label class="chip" style="border:none;padding:0;margin-top:12px;font-size:.95rem"><input type="checkbox" ${c.rooms ? 'checked' : ''} onchange="couples[${i}].rooms=this.checked; save()"> We're happy to be in separate rooms</label>
+      <p class="muted" style="margin-top:4px">Private-room rounds only happen when both couples tick this.</p>
     </div>`).join('');
 }
 function renderPlayers() {
@@ -489,13 +499,21 @@ function turnsFor(start, minutes) {
 }
 const activePlan = () => (quick.custom ? plan : makePlan(WHERE[quick.where][1], turnsFor(WHERE[quick.where][1], HOWLONG[quick.len][1])));
 // Two dares played at once take one slot of time, not two.
-const roundsMinutes = (rounds) => Math.round(rounds.reduce((s, r) => s + MIN_PER_CARD[roundLevel(r)] * (r.cards.length > 1 ? 1.15 : 1), 0) / 5) * 5;
+// Stories take longer (one slot per step); private rooms take their own minutes.
+const roundsMinutes = (rounds) => Math.round(rounds.reduce((s, r) => s + (r.rooms ? r.rooms + 2
+  : MIN_PER_CARD[roundLevel(r)] * (r.cards.length > 1 ? 1.15 : 1) * (r.cards[0].dare.steps ? 1 + 0.6 * r.cards[0].dare.steps.length : 1)), 0) / 5) * 5;
 function setQuick(k, v) { quick[k] = v; if (k !== 'custom') quick.custom = false; store.set('quick', quick); renderGame(); }
 const drinkFor = (level) => (level <= 2 ? 'a sip' : level === 3 ? 'two big sips' : 'a shot');
 
 // Game options (Setup → Kit)
 let together = store.get('together', true); // play two pair dares at the same time
 let choices = store.get('choices', true);   // some rounds offer a pick between two dares
+let streaks = store.get('streaks', true);   // swapped pairs stay together for a few rounds
+let mirrors = store.get('mirrors', true);   // sometimes both pairs get the same dare, side by side
+let roomMinutes = store.get('roomMinutes', 10);
+// Separate-room rounds only happen if BOTH couples have said yes in Setup → Couples.
+const roomsOn = () => couples.length > 0 && couples.every((c) => c.rooms) && rules().swapLevel >= 1;
+const SWAP_LIMIT = ['', 'kissing only', 'anything except intercourse', 'anything you both want'];
 
 // The night is a list of rounds. A round is one dare, two dares played at the same time by
 // four different people, or a dare with an alternative the people in it can pick instead.
@@ -521,22 +539,68 @@ function setPlan(level, delta) {
  *   with the same people and pairings, and they pick one. Nobody gains or loses a turn either way.
  */
 function buildRounds(cards) {
-  const left = cards.slice(), rounds = [];
+  const left = cards.slice();
+  let rounds = [];
+  const sameSet = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
   // only plain two-person dares: not ones that bring in someone's spouse ("Troy coaches Tim…"),
-  // since that spouse would be busy in the other dare
-  const pairable = (c) => c.casting.cast && c.people.length === 2 && !/\{[A-D]\.spouse\}|husbands?|wives|the other couple/i.test(c.dare.text);
+  // since that spouse would be busy in the other dare; and not follow-on stories, which play on their own
+  const pairable = (c) => c.casting.cast && c.people.length === 2 && !c.dare.steps && !/\{[A-D]\.spouse\}|husbands?|wives|the other couple|the men|the women/i.test(c.dare.text);
   while (left.length) {
-    const c = left.shift(), r = { cards: [c], alt: null };
+    const c = left.shift(), r = { cards: [c], alt: null, step: 0 };
     if (together && pairable(c)) {
       const j = left.findIndex((d) => d.level === c.level && pairable(d) && !d.people.some((n) => c.people.includes(n)));
-      if (j >= 0) r.cards.push(left.splice(j, 1)[0]);
+      if (j >= 0) {
+        let d = left.splice(j, 1)[0];
+        // Same dare, side by side: swap the other pair's dare for the same scene cast with them.
+        // Same people and same pairings as the card it replaces, so turns and evenness don't change.
+        if (mirrors && Math.random() < 0.35) {
+          const m = (night.deal.pools[c.level] || []).find((x) => x.act === c.act && sameSet(x.people, d.people) && sameSet(x.pairs, d.pairs));
+          if (m) { d = m; r.mirror = true; }
+        }
+        r.cards.push(d);
+      }
     }
     rounds.push(r);
   }
+
+  // Stay-swapped streaks: within each level, swap rounds played two at once (Tim & Rachel with
+  // Troy & Emma) are grouped together at the end of the level, in runs of up to three, so the
+  // swap keeps going instead of resetting every card. Nothing is added or removed.
+  const isSwapPair = (r) => r.cards.length === 2 && r.cards.every((c) => c.kind === 'swap');
+  const isSwapRound = (r) => r.cards.every((c) => c.kind === 'swap') && !r.cards.some((c) => c.dare.steps);
+  if (streaks) {
+    // Put a level's swap rounds at its end, and the next level's at its start, so they join up
+    // into one run that escalates across the level change (the check-in still happens between).
+    let prevEnded = false;
+    const byLevel = [1, 2, 3, 4, 5].map((l) => rounds.filter((r) => roundLevel(r) === l)).filter((lv) => lv.length);
+    rounds = byLevel.flatMap((lv) => {
+      const run = lv.filter(isSwapRound).sort((a, b) => Math.max(...a.cards.map((c) => c.dare.clothing)) - Math.max(...b.cards.map((c) => c.dare.clothing)));
+      const rest = lv.filter((r) => !isSwapRound(r));
+      if (!run.length) { prevEnded = false; return lv; }
+      if (prevEnded && rest.length) { prevEnded = false; return run.concat(rest); }
+      prevEnded = true; return rest.concat(run);
+    });
+    // number each run of consecutive swap rounds, in chunks of up to three
+    for (let i = 0; i < rounds.length;) {
+      if (!isSwapRound(rounds[i])) { i++; continue; }
+      let j = i; while (j < rounds.length && isSwapRound(rounds[j])) j++;
+      if (j - i >= 2) for (let k = i; k < j; k++) { const pos = (k - i) % 3, start = k - pos; rounds[k].streak = { i: pos, n: Math.min(3, j - start) }; }
+      i = j;
+    }
+  }
+
+  // Separate-room round (only if both couples opted in): the last round at level 4 (or 5, or 3)
+  // where both swapped pairs play at once becomes private time in two rooms. Same people, same pairings.
+  if (roomsOn()) {
+    const at = (l) => rounds.filter((r) => roundLevel(r) === l && isSwapPair(r)).pop();
+    const target = at(4) || at(5) || at(3);
+    if (target) target.rooms = roomMinutes;
+  }
+
   if (choices) for (const r of rounds) {
-    if (r.cards.length !== 1 || !r.cards[0].casting.cast || Math.random() > 0.35) continue;
+    if (r.cards.length !== 1 || !r.cards[0].casting.cast || r.cards[0].dare.steps || Math.random() > 0.35) continue;
     const alt = E.substitute(r.cards[0], night.deal.pools, night.used);
-    if (alt) { r.alt = alt; night.used.add(alt.dare.id); }
+    if (alt && !alt.dare.steps) { r.alt = alt; night.used.add(alt.dare.id); }
   }
   return rounds;
 }
@@ -557,10 +621,25 @@ function draw() {
   if (night.idx >= night.rounds.length) return endNight();
   const r = curRound(), prev = night.rounds[night.idx - 1];
   const newLevel = prev && roundLevel(prev) !== roundLevel(r);
-  if (!night.skipCheck && (newLevel || night.sinceCheck >= 5)) { night.phase = 'checkin'; night.nextLevel = newLevel ? roundLevel(r) : 0; return renderGame(); }
+  // the next round of a streak carries straight on: no check-in, no name roll
+  // Inside a swapped streak there are no mid-way check-ins. When the same people carry on, it goes
+  // straight to the next dare (no name roll). A level change still gets its check-in first.
+  const inStreak = r.streak && r.streak.i > 0 && prev && prev.streak;
+  const samePeople = inStreak && [...new Set(r.cards.flatMap((c) => c.people))].sort().join() === [...new Set(prev.cards.flatMap((c) => c.people))].sort().join();
+  const carryOver = samePeople && !r.rooms;
+  if (!night.skipCheck && (newLevel || (!inStreak && night.sinceCheck >= 5))) { night.phase = 'checkin'; night.nextLevel = newLevel ? roundLevel(r) : 0; return renderGame(); }
   night.skipCheck = false;
+  if (carryOver) { night.phase = 'dare'; night.note = newLevel ? `Keep going: same partners, now level ${roundLevel(r)}.` : 'Keep going: same partners, a little further.'; resetTimer(); return renderGame(true); }
   night.phase = 'names';
   renderGame(true);
+}
+// Follow-on stories: the same dare in steps. "Keep going" moves to the next step.
+const stepText = (c, r) => (r.step > 0 && c.dare.steps ? c.dare.steps[r.step - 1] : c.dare.text);
+const stepsLeft = (r) => r.cards.length === 1 && r.cards[0].dare.steps ? r.cards[0].dare.steps.length - r.step : 0;
+function nextStep() {
+  snapshot('Next step');
+  const r = curRound(); r.step++; night.note = '';
+  resetTimer(); renderGame(true);
 }
 function showDare() { night.note = ''; night.phase = curRound().alt ? 'choose' : 'dare'; if (night.phase === 'dare') resetTimer(); renderGame(true); }
 function choose(i) {
@@ -588,6 +667,7 @@ function swapCard(which, prefix) {
   stopTimer();
   const r = curRound(), card = r.cards[which];
   r.alt = null; // a choice round becomes a single dare once anything is skipped
+  r.step = 0;   // a replacement story starts from its first step
   const sub = E.substitute(card, night.deal.pools, night.used);
   if (sub) { night.used.add(sub.dare.id); r.cards[which] = sub; night.note = prefix + 'Swapped for another dare with the same people.'; }
   else { r.cards.splice(which, 1); night.note = prefix + 'No like-for-like swap left, so that one was dropped.'; }
@@ -654,7 +734,9 @@ function setBadges(round) {
   const kb = $('#kindBadge'), lb = $('#lvlBadge'), tb = $('#toyBadge');
   if (!round) { kb.style.display = lb.style.display = tb.style.display = 'none'; return; }
   const cs = round.cards;
-  kb.textContent = cs.length > 1 ? '2 at once' : round.alt ? 'Your choice' : (E.KINDS[cs[0].kind] || cs[0].kind); kb.style.display = '';
+  kb.textContent = round.rooms ? 'Private rooms' : isMirror(round) ? 'Same dare' : cs.length > 1 ? (round.streak ? `Swapped ${round.streak.i + 1}/${round.streak.n}` : '2 at once')
+    : round.alt ? 'Your choice' : cs[0].dare.steps ? 'Story' : (E.KINDS[cs[0].kind] || cs[0].kind);
+  kb.style.display = '';
   lb.textContent = 'Lvl ' + roundLevel(round); lb.style.display = '';
   const toy = [...new Set(cs.flatMap((c) => c.dare.props.filter((p) => E.TOY_PROPS.includes(p))))];
   tb.textContent = toy.length ? '🚀 ' + toy[0].replace('-', ' ') : ''; tb.style.display = toy.length ? '' : 'none';
@@ -664,10 +746,12 @@ const pairText = (c) => (c.casting.cast ? c.casting.people.map((p) => p.name).jo
 const SAME_TIME = '<div class="muted" style="font-size:.45em;letter-spacing:3px;text-transform:uppercase;margin:.5em 0">and at the same time</div>';
 // Two dares at once and choice cards carry more text, so the card grows instead of shrinking the words.
 const isTall = () => ['choose', 'dare'].includes(night.phase) && curRound() && (curRound().cards.length > 1 || (night.phase === 'choose' && curRound().alt));
-function dareBlock(c, R, label) {
+const isMirror = (r) => r.cards.length === 2 && r.cards[0].act === r.cards[1].act;
+function dareBlock(c, R, label, round) {
+  const step = round ? round.step : 0, total = c.dare.steps ? c.dare.steps.length + 1 : 0;
   return `<div style="margin:.2em 0">${label ? `<div style="color:var(--cyan);font-size:.6em;letter-spacing:3px;margin-bottom:.2em">${label}</div>` : ''}` +
-    (c.dare.title ? `<div style="color:var(--pink);font-size:.55em;letter-spacing:3px;text-transform:uppercase;margin-bottom:.3em">${E.esc(c.dare.title)}</div>` : '') +
-    E.render(c.dare, c.casting, true, R) + '</div>';
+    (c.dare.title ? `<div style="color:var(--pink);font-size:.55em;letter-spacing:3px;text-transform:uppercase;margin-bottom:.3em">${E.esc(c.dare.title)}${total ? ` · part ${step + 1} of ${total}` : ''}</div>` : '') +
+    E.render({ ...c.dare, text: round ? stepText(c, round) : c.dare.text }, c.casting, true, R) + '</div>';
 }
 let screenToken = 0; // bumps on every render so late animation callbacks can't overwrite a newer screen
 function flash(fn) {
@@ -755,7 +839,9 @@ function renderGame(animate) {
     const rep = night.deal.report;
     turn.textContent = 'Cards dealt';
     const both = night.rounds.filter((r) => r.cards.length > 1).length, alts = night.rounds.filter((r) => r.alt).length;
-    text.innerHTML = `<b style="font-size:2.4rem;color:var(--pink)">${rep.total}</b> dares for tonight<div class="muted" style="font-size:1rem">about ${roundsMinutes(night.rounds)} min · ${night.rounds.length} rounds${both ? ` · ${both} played two at once` : ''}${alts ? ` · ${alts} choice${alts > 1 ? 's' : ''}` : ''}</div><div class="muted" style="margin-top:10px;font-size:.95rem">${Object.entries(rep.kinds).map(([k, v]) => `${E.KINDS[k] || k} ${v}`).join(' · ')}</div>`;
+    const stories = night.rounds.filter((r) => r.cards.length === 1 && r.cards[0].dare.steps).length, mirrorsN = night.rounds.filter(isMirror).length;
+    const streakN = night.rounds.filter((r) => r.streak && r.streak.i === 0 && r.streak.n > 1).length, roomsR = night.rounds.find((r) => r.rooms);
+    text.innerHTML = `<b style="font-size:2.4rem;color:var(--pink)">${rep.total}</b> dares for tonight<div class="muted" style="font-size:1rem">about ${roundsMinutes(night.rounds)} min · ${night.rounds.length} rounds${both ? ` · ${both} played two at once` : ''}${alts ? ` · ${alts} choice${alts > 1 ? 's' : ''}` : ''}${stories ? ` · ${stories} stor${stories > 1 ? 'ies' : 'y'}` : ''}${mirrorsN ? ` · ${mirrorsN} side by side` : ''}${streakN ? ` · swapped streak${streakN > 1 ? 's' : ''}` : ''}${roomsR ? ` · private rooms at level ${roundLevel(roomsR)}` : ''}</div><div class="muted" style="margin-top:10px;font-size:.95rem">${Object.entries(rep.kinds).map(([k, v]) => `${E.KINDS[k] || k} ${v}`).join(' · ')}</div>`;
     text.style.fontSize = '1.6rem';
     a = `<button class="btn-go big" onclick="startNight()">START THE NIGHT</button><button class="btn-secondary" onclick="dealCards()">RE-DEAL</button><button class="btn-cyan" onclick="night = newNight(); renderGame()">CHANGE PLAN</button>`;
     const cell = (v, want) => `<td style="text-align:center;padding:4px 6px;${want !== undefined && v !== want ? 'color:var(--warn);font-weight:700' : ''}">${v}</td>`;
@@ -769,7 +855,8 @@ function renderGame(animate) {
   } else if (night.phase === 'names') {
     const r = curRound(), cs = r.cards;
     setBadges(r);
-    turn.textContent = cs.length > 1 ? 'Two dares at once' : r.alt ? 'Your choice coming up' : 'Ready to see your dare?';
+    turn.textContent = r.rooms ? 'Private time, separate rooms' : isMirror(r) ? 'Same dare, side by side' : r.streak ? 'Swapped for the next few rounds'
+      : cs.length > 1 ? 'Two dares at once' : r.alt ? 'Your choice coming up' : cs[0].dare.steps ? 'A story, in steps' : 'Ready to see your dare?';
     const sc = [...new Set(cs.flatMap((c) => E.spouseCheck(c.dare, c.casting, R)))].map(byName).filter(Boolean);
     if (sc.length) veto.innerHTML += `<div class="veto">${sc.map(nameHtml).join(' &amp; ')}: happy with ${cs.length > 1 ? 'these pairings' : 'this pairing'}? Saying no here is always free.</div>`;
     if (cs.every((c) => c.casting.cast)) rollNames(cs.map((c) => c.casting.people));
@@ -786,12 +873,26 @@ function renderGame(animate) {
       (drinkSkip ? `<button class="btn-secondary" onclick="askSkip()">🍹 NEITHER · DRINK</button>` : `<button class="btn-secondary" onclick="pass(0)">NEITHER</button>`);
   } else if (night.phase === 'dare') {
     const r = curRound(), cs = r.cards;
-    const html = cs.length > 1 ? cs.map((c) => dareBlock(c, R)).join(SAME_TIME) : dareBlock(cs[0], R);
-    if (isTall()) { turn.textContent = ''; text.innerHTML = html; text.style.fontSize = '1.15rem'; }
+    let html;
+    if (r.rooms) {
+      // Private time: each swapped pair takes their dare to a different room, then anything
+      // else they both want within tonight's swap level, until the phone calls them back.
+      html = `<div style="color:var(--pink);font-size:.6em;letter-spacing:3px;text-transform:uppercase;margin-bottom:.4em">Separate rooms · ${r.rooms} minutes</div>` +
+        `<div style="font-size:.8em;margin-bottom:.6em">${pairNames(cs[0])} take the bedroom. ${pairNames(cs[1])} stay here.</div>` +
+        cs.map((c) => dareBlock(c, R)).join(SAME_TIME) +
+        `<div class="muted" style="font-size:.6em;margin-top:.8em">Start with your dare, then whatever you both want within tonight's limit: <b>${SWAP_LIMIT[R.swapLevel]}</b>. The safeword works in every room. Come back when the phone calls.</div>`;
+    } else if (isMirror(r)) {
+      html = dareBlock(cs[0], R) + `<div style="font-size:.75em;margin-top:.6em">Side by side, ${pairNames(cs[1])} do exactly the same.<div class="muted" style="font-size:.8em">First pair to stop loses.</div></div>`;
+    } else {
+      html = cs.length > 1 ? cs.map((c) => dareBlock(c, R)).join(SAME_TIME) : dareBlock(cs[0], R, null, r);
+    }
+    if (isTall() || r.rooms) { turn.textContent = ''; text.innerHTML = html; text.style.fontSize = '1.15rem'; }
     else flash(() => { turn.textContent = ''; text.innerHTML = html; });
     const skipBtns = drinkSkip ? `<button class="btn-secondary" onclick="askSkip()">🍹 DRINK TO SKIP</button>`
       : cs.length > 1 ? cs.map((c, i) => `<button class="btn-secondary small" onclick="pass(${i})">Pass ${E.esc(pairText(c))}'s (free)</button>`).join('') : `<button class="btn-secondary" onclick="pass(0)">PASS (FREE)</button>`;
-    a = `<button class="big" onclick="done()">${cs.length > 1 ? 'BOTH DONE · NEXT' : 'DONE · NEXT'}</button>` + skipBtns;
+    if (r.rooms) a = `<button class="btn-go big" onclick="if(!tInt) toggleTimer(); renderGame()">${tInt ? 'CLOCK RUNNING…' : 'GO · START THE CLOCK'}</button><button class="big" onclick="done()">WE'RE BACK · NEXT</button>` + skipBtns;
+    else if (stepsLeft(r) > 0) a = `<button class="big" onclick="nextStep()">KEEP GOING →</button>` + skipBtns;
+    else a = `<button class="big" onclick="done()">${cs.length > 1 ? 'BOTH DONE · NEXT' : 'DONE · NEXT'}</button>` + skipBtns;
   } else if (night.phase === 'skip') {
     const r = curRound(), cs = r.cards;
     setBadges(r);
@@ -827,11 +928,16 @@ function renderGame(animate) {
 
 // ---- timer ----
 let tSec = 0, tInt = null;
-function resetTimer() { stopTimer(); const r = curRound(); tSec = r ? Math.max(...r.cards.map((c) => c.dare.duration || 60)) : 60; renderTimer(); }
+function resetTimer() { stopTimer(); const r = curRound(); tSec = !r ? 60 : r.rooms ? r.rooms * 60 : Math.max(...r.cards.map((c) => c.dare.duration || 60)); renderTimer(); }
+// end of a private-room round: call everyone back loudly enough to hear from another room
+function callBack() {
+  [0, 700, 1400, 2100].forEach((t) => setTimeout(beep, t));
+  try { navigator.vibrate && navigator.vibrate([400, 200, 400, 200, 400]); } catch {}
+}
 function toggleTimer() {
   if (tInt) { stopTimer(); return renderTimer(); }
   if (!tSec) resetTimer();
-  tInt = setInterval(() => { tSec = Math.max(0, tSec - 1); renderTimer(); if (!tSec) { stopTimer(); renderTimer(); beep(); } }, 1000);
+  tInt = setInterval(() => { tSec = Math.max(0, tSec - 1); renderTimer(); if (!tSec) { stopTimer(); renderTimer(); (curRound() && curRound().rooms ? callBack : beep)(); } }, 1000);
   renderTimer();
 }
 function stopTimer() { if (tInt) clearInterval(tInt); tInt = null; }

@@ -593,6 +593,7 @@
       tags: uniq([...act.tags, ...(tw.tags || []), ...(Object.keys(roles).length > 2 ? ['group'] : []),
         ...(real.some((c) => roles[c.a] === 'F' && roles[c.b] === 'F') || (fCount >= 2 && act.roles.A === 'F' && act.roles.B === 'F') ? ['same-sex'] : [])]),
       duration: act.secs || defaultDuration(intensity),
+      ...(act.steps ? { steps: act.steps.slice() } : {}), // follow-on parts of the same dare
       source: 'generated',
       warnings: [],
     };
@@ -795,8 +796,11 @@
         for (const ch of st.chosen) {
           c += ch.active.length <= 2 ? 0 : ch.active.length === 3 ? 3 : 8;
           if (recent.has(ch.act)) c += 4;
+          if (ch.dare.steps) c -= 0.8; // follow-on stories build momentum: deal a few each night
           if (ch.dare.source !== 'generated') c += 1;
         }
+        const stories = st.chosen.filter((ch) => ch.dare.steps).length;
+        if (stories > 1) c += 4 * (stories - 1); // about one story per level
         return c;
       };
       const tryBest = (list, noPlays) => {
