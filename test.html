@@ -538,6 +538,26 @@ function setPlan(level, delta) {
  * - Choice cards: about a third of the remaining single dares get an alternative at the same level
  *   with the same people and pairings, and they pick one. Nobody gains or loses a turn either way.
  */
+// "While you wait" instructions, by how far they go. {X} and {Y} are the two people waiting.
+const WAIT_TASKS = [
+  { lvl: 0, tags: [], texts: ['watch closely. You\'re up next.', 'sit together, watch, and decide what you\'d do differently.'] },
+  { lvl: 1, tags: ['kissing'], texts: ['kiss slowly while you watch. You\'re up next.', 'copy them: every time they kiss, you kiss too.', 'sit close and whisper to each other what you\'d do in their place, with a kiss after each one.'] },
+  { lvl: 2, tags: ['kissing', 'hands'], texts: ['{Y} sits on {X}\'s lap and you watch together; hands can wander, but nothing below the waist.', 'kiss and run your hands over each other while you watch, but don\'t get ahead of them.'] },
+  { lvl: 3, tags: ['kissing', 'hands'], texts: ['touch each other through your underwear while you watch. Match their pace.', 'get each other warmed up with your hands while you watch. You\'re next.'] },
+];
+// when only one person is left over (a spouse is busy directing), they get a watching job
+const SOLO_WAIT = ['watch up close. You\'re up next.', 'top up everyone\'s drinks, then watch up close.', 'sit right beside them and watch every second.'];
+const pick1 = (a) => a[Math.floor(Math.random() * a.length)];
+function waitingTask(idle, level, R) {
+  const [x, y] = idle[0].gender === 'M' || idle[1].gender !== 'M' ? idle : [idle[1], idle[0]];
+  const mutual = (x.partners || []).includes(y.name) && (y.partners || []).includes(x.name);
+  // a level or two below the main dare, and only what these two are allowed together
+  const allowed = WAIT_TASKS.filter((t) => t.lvl <= Math.max(1, level - 2) && (t.lvl === 0 ||
+    (mutual && E.relationOk(x, y, { tags: t.tags }, R) && !t.tags.some((tag) => (x.limits || []).includes(tag) || (y.limits || []).includes(tag)))));
+  const t = allowed[allowed.length - 1];
+  const text = t.texts[Math.floor(Math.random() * t.texts.length)];
+  return { names: [x.name, y.name], text, lvl: t.lvl };
+}
 function buildRounds(cards) {
   const left = cards.slice();
   let rounds = [];
@@ -580,6 +600,19 @@ function buildRounds(cards) {
       if (prevEnded && rest.length) { prevEnded = false; return run.concat(rest); }
       prevEnded = true; return rest.concat(run);
     });
+    // Inside each run, merge a single round for one swapped pair with a single round for the other
+    // pair (same level, or the next level at a level change) into one two-at-once round, so both
+    // pairs play together. Same two dares, so nobody's turns change.
+    const mergeable = (r) => r.cards.length === 1 && pairable(r.cards[0]);
+    for (let i = 0; i < rounds.length; i++) {
+      if (!isSwapRound(rounds[i]) || !mergeable(rounds[i])) continue;
+      for (let j = i + 1; j < rounds.length && isSwapRound(rounds[j]); j++) {
+        const a = rounds[i].cards[0], b = rounds[j].cards[0];
+        if (mergeable(rounds[j]) && Math.abs(a.level - b.level) <= 1 && !b.people.some((n) => a.people.includes(n))) {
+          rounds[i].cards.push(b); rounds.splice(j, 1); break;
+        }
+      }
+    }
     // number each run of consecutive swap rounds, in chunks of up to three
     for (let i = 0; i < rounds.length;) {
       if (!isSwapRound(rounds[i])) { i++; continue; }
@@ -587,6 +620,24 @@ function buildRounds(cards) {
       if (j - i >= 2) for (let k = i; k < j; k++) { const pos = (k - i) % 3, start = k - pos; rounds[k].streak = { i: pos, n: Math.min(3, j - start) }; }
       i = j;
     }
+  }
+
+  // While you wait: in a streak round where only one swapped pair has a dare, the two people left
+  // over get a light instruction to do while they watch. It doesn't count as a turn, it's always
+  // gentler than the main dare, and it has to pass the same partner and swap-level rules.
+  if (streaks) for (const r of rounds) {
+    if (!r.streak || r.cards.length !== 1) continue;
+    const busy = new Set(r.cards[0].people);
+    const R = rules();
+    // a spouse the dare brings in ("{B.spouse} watches…") is busy too: only that one spouse
+    const c0 = r.cards[0];
+    for (const m of [c0.dare.text, ...(c0.dare.steps || [])].join(' ').matchAll(/\{([A-D])\.spouse\}/g)) {
+      const who = c0.casting.cast && c0.casting.cast[m[1]];
+      if (who && R.spouseOf[who.name]) busy.add(R.spouseOf[who.name]);
+    }
+    const idle = players.filter((p) => !busy.has(p.name));
+    if (idle.length === 2) r.wait = waitingTask(idle, roundLevel(r), R);
+    else if (idle.length === 1) r.wait = { names: [idle[0].name], text: pick1(SOLO_WAIT), lvl: 0 }; // e.g. a spouse is directing
   }
 
   // Separate-room round (only if both couples opted in): the last round at level 4 (or 5, or 3)
@@ -747,6 +798,15 @@ const SAME_TIME = '<div class="muted" style="font-size:.45em;letter-spacing:3px;
 // Two dares at once and choice cards carry more text, so the card grows instead of shrinking the words.
 const isTall = () => ['choose', 'dare'].includes(night.phase) && curRound() && (curRound().cards.length > 1 || (night.phase === 'choose' && curRound().alt));
 const isMirror = (r) => r.cards.length === 2 && r.cards[0].act === r.cards[1].act;
+function waitBlock(r) {
+  const people = r.wait.names.map(byName);
+  if (!people.length || people.some((p) => !p)) return '';
+  const [x, y] = people;
+  let text = E.esc(r.wait.text).split('{X}').join(nameHtml(x));
+  if (y) text = text.split('{Y}').join(nameHtml(y));
+  return `<div style="font-size:.68em;margin-top:.9em;padding-top:.6em;border-top:1px dashed rgba(0,255,255,.3)">` +
+    `<div style="color:var(--cyan);letter-spacing:3px;font-size:.75em">MEANWHILE</div>${people.map(nameHtml).join(' &amp; ')}: ${text}</div>`;
+}
 function dareBlock(c, R, label, round) {
   const step = round ? round.step : 0, total = c.dare.steps ? c.dare.steps.length + 1 : 0;
   return `<div style="margin:.2em 0">${label ? `<div style="color:var(--cyan);font-size:.6em;letter-spacing:3px;margin-bottom:.2em">${label}</div>` : ''}` +
@@ -873,6 +933,7 @@ function renderGame(animate) {
       (drinkSkip ? `<button class="btn-secondary" onclick="askSkip()">🍹 NEITHER · DRINK</button>` : `<button class="btn-secondary" onclick="pass(0)">NEITHER</button>`);
   } else if (night.phase === 'dare') {
     const r = curRound(), cs = r.cards;
+    setBadges(r);
     let html;
     if (r.rooms) {
       // Private time: each swapped pair takes their dare to a different room, then anything
@@ -885,6 +946,7 @@ function renderGame(animate) {
       html = dareBlock(cs[0], R) + `<div style="font-size:.75em;margin-top:.6em">Side by side, ${pairNames(cs[1])} do exactly the same.<div class="muted" style="font-size:.8em">First pair to stop loses.</div></div>`;
     } else {
       html = cs.length > 1 ? cs.map((c) => dareBlock(c, R)).join(SAME_TIME) : dareBlock(cs[0], R, null, r);
+      if (r.wait && cs.length === 1) html += waitBlock(r);
     }
     if (isTall() || r.rooms) { turn.textContent = ''; text.innerHTML = html; text.style.fontSize = '1.15rem'; }
     else flash(() => { turn.textContent = ''; text.innerHTML = html; });
