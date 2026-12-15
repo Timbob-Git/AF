@@ -523,7 +523,16 @@ const SWAP_LIMIT = ['', 'kissing only', 'anything except intercourse', 'anything
 // four different people, or a dare with an alternative the people in it can pick instead.
 //   round = { cards: [card] | [card, card], alt: card | null }
 let night = newNight();
-function newNight() { return { phase: 'start', deal: null, plan: null, rounds: [], idx: 0, used: new Set(), stats: E.emptyStats(), drinks: {}, sinceCheck: 0, skipCheck: false, note: '' }; }
+function newNight() { return { phase: 'start', deal: null, plan: null, rounds: [], idx: 0, used: new Set(), stats: E.emptyStats(), drinks: {}, picks: {}, sinceCheck: 0, skipCheck: false, note: '' }; }
+// Choice cards: one person in the dare picks A or B. It goes to whoever in that dare has picked
+// least tonight (ties at random), so the choosing is shared out evenly.
+function chooserFor(r) {
+  if (r.chooser) return r.chooser;
+  const names = r.cards[0].casting.people.map((p) => p.name);
+  const least = Math.min(...names.map((n) => night.picks[n] || 0));
+  const options = names.filter((n) => (night.picks[n] || 0) === least);
+  return (r.chooser = options[Math.floor(Math.random() * options.length)]);
+}
 const allCards = () => night.rounds.flatMap((r) => r.cards);
 const curRound = () => night.rounds[night.idx];
 const roundLevel = (r) => r.cards[0].level;
@@ -729,6 +738,7 @@ function nextStep() {
 function showDare() { night.note = ''; night.phase = curRound().alt ? 'choose' : 'dare'; if (night.phase === 'dare') resetTimer(); renderGame(true); }
 function choose(i) {
   const r = curRound();
+  if (r.chooser) night.picks[r.chooser] = (night.picks[r.chooser] || 0) + 1;
   if (i === 1) r.cards[0] = r.alt;
   r.alt = null;
   night.phase = 'dare'; resetTimer(); renderGame(true);
@@ -801,7 +811,7 @@ function endNight() { stopTimer(); night.phase = 'end'; renderGame(true); try { 
 // ---- undo: a few seconds to take back Done, a skip or a drink ----
 let undoSnap = null, undoTimer = null;
 function cloneNight(n) {
-  return { ...n, rounds: n.rounds.map((r) => ({ ...r, cards: r.cards.slice() })), used: new Set(n.used), stats: JSON.parse(JSON.stringify(n.stats)), drinks: { ...n.drinks } };
+  return { ...n, rounds: n.rounds.map((r) => ({ ...r, cards: r.cards.slice() })), used: new Set(n.used), stats: JSON.parse(JSON.stringify(n.stats)), drinks: { ...n.drinks }, picks: { ...n.picks } };
 }
 function snapshot(label) {
   undoSnap = { night: cloneNight(night), history: store.get('history', []), label };
@@ -957,7 +967,7 @@ function renderGame(animate) {
     const r = curRound(), cs = r.cards;
     setBadges(r);
     turn.textContent = r.rooms ? 'Private time, separate rooms' : isMirror(r) ? 'Same dare, side by side' : r.streak ? 'Swapped for the next few rounds'
-      : cs.length > 1 ? 'Two dares at once' : r.alt ? 'Your choice coming up' : cs[0].dare.steps ? 'A story, in steps' : 'Ready to see your dare?';
+      : cs.length > 1 ? 'Two dares at once' : r.alt ? `Your choice coming up: ${chooserFor(r)} picks` : cs[0].dare.steps ? 'A story, in steps' : 'Ready to see your dare?';
     const sc = [...new Set(cs.flatMap((c) => E.spouseCheck(c.dare, c.casting, R)))].map(byName).filter(Boolean);
     if (sc.length) veto.innerHTML += `<div class="veto">${sc.map(nameHtml).join(' &amp; ')}: happy with ${cs.length > 1 ? 'these pairings' : 'this pairing'}? Saying no here is always free.</div>`;
     if (cs.every((c) => c.casting.cast)) rollNames(cs.map((c) => c.casting.people));
@@ -967,7 +977,8 @@ function renderGame(animate) {
   } else if (night.phase === 'choose') {
     const r = curRound();
     setBadges(r);
-    turn.textContent = `${pairText(r.cards[0])}: pick one together`;
+    const who = byName(chooserFor(r));
+    turn.innerHTML = who ? `${nameHtml(who)}, you pick: A or B?` : `${E.esc(pairText(r.cards[0]))}: pick one`;
     text.innerHTML = dareBlock(r.cards[0], R, 'A') + '<div class="muted" style="font-size:.5em;margin:.5em 0">or</div>' + dareBlock(r.alt, R, 'B');
     text.style.fontSize = '1.15rem';
     a = `<button class="big" onclick="choose(0)">DO A</button><button class="big" onclick="choose(1)">DO B</button>` +
