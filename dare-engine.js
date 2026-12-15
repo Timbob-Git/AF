@@ -25,6 +25,7 @@
   // ---------- vocab ----------
   const PROPS = {
     vibrator: /\bvib(e|es|rator|rating)\b/i,
+    dildo: /\bdildo\b/i,
     wand: /\bwand\b/i,
     'nipple-clamps': /nipple clamps?/i,
     blindfold: /blindfold/i,
@@ -39,7 +40,9 @@
     feather: /\bfeather\b/i,
     drink: /\b(drink|shot|sip)\b/i,
   };
-  const TOY_PROPS = ['vibrator', 'wand', 'nipple-clamps', 'wax', 'crop', 'paddle', 'cuffs', 'strap-on'];
+  const TOY_PROPS = ['vibrator', 'dildo', 'wand', 'nipple-clamps', 'wax', 'crop', 'paddle', 'cuffs', 'strap-on'];
+  // A prop written 'dildo|vibrator' means either one will do.
+  const propOptions = (p) => p.split('|');
 
   const PLACES = {
     sofa: /\b(sofa|couch|sectional)\b/i,
@@ -145,12 +148,14 @@
     if (contacts.some(({ a, b }) => roles[a] === 'F' && roles[b] === 'F')) tags.push('same-sex');
     if (keys.length >= 3 || everyone) tags.push('group');
 
-    const props = detect(text, PROPS);
+    let props = detect(text, PROPS);
+    // "a dildo or vibrator" needs either one, not both
+    if (/dildo or (a )?vib|vib\w* or (a )?dildo/i.test(text)) props = props.filter((p) => p !== 'dildo' && p !== 'vibrator').concat('dildo|vibrator');
     const warnings = [];
     const mixFromText = keys.map((k) => roles[k]).sort().join('');
     const declared = String(c.genderMix || '').replace(/-/g, '').split('').sort().join('');
     if (!everyone && declared && declared !== mixFromText) warnings.push(`genderMix said ${c.genderMix}, text needs ${mixFromText}`);
-    const toyish = props.some((p) => TOY_PROPS.includes(p));
+    const toyish = props.some((p) => propOptions(p).some((o) => TOY_PROPS.includes(o)));
     if (!!c.requiresToy !== toyish && !(c.requiresToy && props.length)) warnings.push(`requiresToy=${!!c.requiresToy} but detected props: ${props.join(', ') || 'none'}`);
 
     return {
@@ -195,7 +200,7 @@
       participantCount: d.everyone ? 4 : keys.length,
       genderMix: d.everyone ? 'FFMM' : 'F'.repeat(count.F) + 'M'.repeat(count.M),
       image: null,
-      requiresToy: d.props.some((p) => TOY_PROPS.includes(p)),
+      requiresToy: d.props.some((p) => propOptions(p).some((o) => TOY_PROPS.includes(o))),
       clothingLevel: d.clothing,
     };
   }
@@ -306,12 +311,12 @@
   function kitAllows(dare, kit) {
     if (!kit) return true;
     const props = new Set(kit.props || []), places = new Set(kit.places || []);
-    return dare.props.every((p) => props.has(p)) && dare.places.every((p) => places.has(p));
+    return dare.props.every((p) => propOptions(p).some((o) => props.has(o))) && dare.places.every((p) => places.has(p));
   }
 
   function blocker(dare, players, kit, rules) {
-    const missProps = dare.props.filter((p) => !(kit.props || []).includes(p));
-    if (missProps.length) return 'needs ' + missProps.join(', ');
+    const missProps = dare.props.filter((p) => !propOptions(p).some((o) => (kit.props || []).includes(o)));
+    if (missProps.length) return 'needs ' + missProps.map((p) => propOptions(p).join(' or ')).join(', ');
     const missPlaces = dare.places.filter((p) => !(kit.places || []).includes(p));
     if (missPlaces.length) return 'no ' + missPlaces.join(', ');
     if (!castings(dare, players, null, rules).length) return 'nobody can be cast (gender, partners, limits or swap level)';
@@ -465,7 +470,7 @@
     ['throne', 'Throne', '{B} sits on {A}\'s face and sets the pace. {A}\'s hands stay on {B}\'s hips and only move when {B} moves them.', XF, 4, 3, ['oral'], []],
     ['sixtynine', 'Sixty-Nine', '{A} and {B} go down on each other in a 69. Whoever makes the other stop to catch their breath first wins.', ANY2, 4, 3, ['oral'], []],
     ['tiponly', 'Tip Only', '{A} licks only the head of {B}\'s cock, slowly and wetly, for one minute. No deeper allowed.', XM, 4, 3, ['oral'], []],
-    ['buzzinside', 'Fill Up', '{A} slides the vibrator inside {B} and works it slowly while kissing {B:them} deeply.', XF, 4, 3, ['penetration'], ['vibrator']],
+    ['buzzinside', 'Fill Up', '{A} slides the dildo (or vibrator) inside {B} and works it slowly while kissing {B:them} deeply.', XF, 4, 3, ['penetration'], ['dildo|vibrator']],
     ['tonguebuzz', 'Tongue & Buzz', '{A} goes down on {B} for two minutes while holding the vibrator on her clit, and stops when the timer goes.', XF, 4, 3, ['oral'], ['vibrator']],
     ['tiptease', 'Tip Tease', '{A} rubs the tip of his cock up and down {B}, teasing her clit, but isn\'t allowed to slip inside however much she asks.', MF, 4, 3, ['hands'], []],
     ['tiedtease', 'Tied & Teased', '{A} ties {B}\'s wrists to the headboard with a silk scarf, then gives {B:them} a slow blowjob that {B} can\'t do anything about.', { A: 'any', B: 'M' }, 4, 3, ['oral', 'restraint'], ['silk-scarf']],

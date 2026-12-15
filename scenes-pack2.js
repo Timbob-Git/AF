@@ -76,7 +76,7 @@
     ['p4-buzzbase', 'Buzz Base', "{A} goes down on {B} while holding the vibrator against the base of his cock.", XM, 4, 3, ['oral'], ['vibrator']],
     ['p4-deeper', 'A Little Deeper', "{A} takes {B}'s cock a little deeper every ten seconds, looking up at {B} the whole time, and stops at {A:their} own limit.", XM, 4, 3, ['oral'], []],
     ['p4-headboard', 'Headboard', "{B} kneels over {A}'s face, holding the headboard, and grinds on {A}'s tongue at her own pace.", XF, 4, 3, ['oral'], [], { places: ['bed'] }],
-    ['p4-toytongue', 'Toy & Tongue', '{A} slides the vibrator slowly in and out of {B} while licking her clit, keeping both in the same rhythm.', XF, 4, 3, ['oral', 'penetration'], ['vibrator']],
+    ['p4-toytongue', 'Toy & Tongue', '{A} slides the dildo (or vibrator) slowly in and out of {B} while licking her clit, keeping both in the same rhythm.', XF, 4, 3, ['oral', 'penetration'], ['dildo|vibrator']],
     ['p4-yourchoice', 'Mouth or Hand?', "{A} rubs the head of his cock against {B}'s clit for one minute, then pulls back and lets her choose the next minute: his mouth or his hand.", MF, 4, 3, ['hands', 'oral'], []],
     ['p4s-frontrow', 'Close Up', "{A} goes down on {B} while {B.spouse} lies right beside {B}, kissing {B} and stroking {B}'s hair.", ANY2, 4, 3, ['oral'], [], { rel: 'swap' }],
     ['p4s-pace', 'Hand in Her Hair', "{A} gives {B} a blowjob while {B.spouse} holds {A}'s hair and sets the pace.", FM, 4, 3, ['oral'], [], { rel: 'swap' }],

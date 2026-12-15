@@ -274,14 +274,18 @@ let players = store.get('players', [
 ]);
 let couples = store.get('couples', [{ members: ['Tim', 'Emma'], swap: 2 }, { members: ['Troy', 'Rachel'], swap: 2 }]);
 // Start with only everyday things ticked; tick the toys you actually own.
-let kit = store.get('kit', { props: ['drink', 'ice'], places: E.PLACES.slice() });
+// Default kit: drinks, a dildo and a wand. A kit still saved on the old default (drinks + ice)
+// moves to the new one; any kit you've set yourself is left as it is.
+const DEFAULT_PROPS = ['drink', 'dildo', 'wand'];
+let kit = store.get('kit', { props: DEFAULT_PROPS.slice(), places: E.PLACES.slice() });
+if (kit.props.length === 2 && kit.props.includes('drink') && kit.props.includes('ice')) { kit.props = DEFAULT_PROPS.slice(); store.set('kit', kit); }
 const PROP_GROUPS = [
-  ['Toys', ['vibrator', 'wand', 'nipple-clamps', 'strap-on']],
+  ['Toys', ['dildo', 'vibrator', 'wand', 'nipple-clamps', 'strap-on']],
   ['Kink', ['crop', 'paddle', 'cuffs', 'silk-scarf', 'blindfold']],
   ['Sensation', ['oil', 'wax', 'ice', 'feather']],
   ['Drinks', ['drink']],
 ];
-const PROP_LABELS = { vibrator: 'Vibrator', wand: 'Wand', 'nipple-clamps': 'Nipple clamps', 'strap-on': 'Strap-on', crop: 'Riding crop', paddle: 'Paddle', cuffs: 'Cuffs',
+const PROP_LABELS = { dildo: 'Dildo', vibrator: 'Vibrator', wand: 'Wand', 'nipple-clamps': 'Nipple clamps', 'strap-on': 'Strap-on', crop: 'Riding crop', paddle: 'Paddle', cuffs: 'Cuffs',
   'silk-scarf': 'Silk scarves / ties', blindfold: 'Blindfold', oil: 'Massage oil', wax: 'Massage wax / candle', ice: 'Ice', feather: 'Feather', drink: 'Drinks / shots' };
 let source = store.get('source', 'both');
 // Deck = dares.json from the site, minus ones you deleted, with your edits applied, plus your own.
@@ -400,7 +404,7 @@ function renderDareList() {
     const block = c ? '' : E.blocker(d, players, kit, R);
     return `<div class="dare-row">
       <div>${d.title ? `<b style="color:var(--pink)">${E.esc(d.title)}</b> · ` : ''}${c ? E.render(d, c, true, R) : E.esc(d.text)}</div>
-      <div><span class="pill">L${d.intensity}</span><span class="pill">${['', 'clothed', 'underwear', 'naked'][d.clothing]}</span>${c ? `<span class="pill p">${E.KINDS[E.kindOf(d, c, R)]}</span>` : ''}${d.props.map((p) => `<span class="pill p">${p}</span>`).join('')}${d.source === 'generated' ? '<span class="pill">generated</span>' : ''}</div>
+      <div><span class="pill">L${d.intensity}</span><span class="pill">${['', 'clothed', 'underwear', 'naked'][d.clothing]}</span>${c ? `<span class="pill p">${E.KINDS[E.kindOf(d, c, R)]}</span>` : ''}${d.props.map((p) => `<span class="pill p">${p.split('|').join(' or ')}</span>`).join('')}${d.source === 'generated' ? '<span class="pill">generated</span>' : ''}</div>
       ${block ? `<div class="muted" style="color:var(--warn)">Won't come up: ${E.esc(block)}</div>` : ''}
       <div class="button-row" style="justify-content:flex-start;margin-top:6px;gap:6px">
         ${E.v1Compatible(d) ? `<button class="btn-cyan small" onclick="editDare('${E.esc(d.id)}')">Edit</button>` : ''}
@@ -842,7 +846,7 @@ function setBadges(round) {
     : round.alt ? 'Your choice' : cs[0].dare.steps ? 'Story' : (E.KINDS[cs[0].kind] || cs[0].kind);
   kb.style.display = '';
   lb.textContent = 'Lvl ' + roundLevel(round); lb.style.display = '';
-  const toy = [...new Set(cs.flatMap((c) => c.dare.props.filter((p) => E.TOY_PROPS.includes(p))))];
+  const toy = [...new Set(cs.flatMap((c) => c.dare.props.flatMap((p) => p.split('|')).filter((p) => E.TOY_PROPS.includes(p))))];
   tb.textContent = toy.length ? '🚀 ' + toy[0].replace('-', ' ') : ''; tb.style.display = toy.length ? '' : 'none';
 }
 const pairNames = (c) => (c.casting.cast ? c.casting.people.map(nameHtml).join(' &amp; ') : 'Everyone');

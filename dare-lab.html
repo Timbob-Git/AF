@@ -149,7 +149,7 @@ let players = store.get('players', [
   { name: 'Rachel', gender: 'F', color: COLORS[3], partners: ['Tim', 'Troy', 'Emma'], limits: [] },
 ]);
 let couples = store.get('couples', [{ members: ['Tim', 'Emma'], swap: 2 }, { members: ['Troy', 'Rachel'], swap: 2 }]);
-let kit = store.get('kit', { props: ['drink', 'ice'], places: E.PLACES.slice() });
+let kit = store.get('kit', { props: ['drink', 'dildo', 'wand'], places: E.PLACES.slice() });
 let generated = [];
 const save = () => { store.set('deck', deck); store.set('players', players); store.set('couples', couples); store.set('kit', kit); };
 const rules = () => ({ ...E.rulesFromCouples(couples, players), players });
