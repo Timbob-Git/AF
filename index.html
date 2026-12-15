@@ -254,6 +254,7 @@
 <script src="scenes-pack2.js"></script>
 <script src="scenes-pack3.js"></script>
 <script src="scenes-pack4.js"></script>
+<script src="scenes-pack5.js"></script>
 <script>
 const E = window.DareEngine;
 const $ = (s) => document.querySelector(s);
@@ -610,7 +611,9 @@ function buildRounds(cards) {
         // Same dare, side by side: swap the other pair's dare for the same scene cast with them.
         // Same people and same pairings as the card it replaces, so turns and evenness don't change.
         if (mirrors && Math.random() < 0.35) {
-          const m = (night.deal.pools[c.level] || []).find((x) => x.act === c.act && sameSet(x.people, d.people) && sameSet(x.pairs, d.pairs));
+          // keep the same person giving as in the dare it replaces, so giving/receiving stays balanced
+          const fits = (night.deal.pools[c.level] || []).filter((x) => x.act === c.act && sameSet(x.people, d.people) && sameSet(x.pairs, d.pairs));
+          const m = fits.find((x) => x.lead === d.lead) || null;
           if (m) { d = m; r.mirror = true; }
         }
         r.cards.push(d);
