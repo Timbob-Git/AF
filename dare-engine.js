@@ -864,6 +864,7 @@
       dealt.push(...st.chosen);
     }
     polishPairs(dealt, pools, players);
+    balanceGiving(dealt, pools, players);
     dealt.sort((a, b) => a.level - b.level || a.dare.clothing - b.dare.clothing);
     return { cards: reorder(dealt), pools, report: dealReport(dealt, players), shortfalls };
   }
@@ -936,6 +937,41 @@
     }
   }
 
+  /** In a two-person dare, who gives (role A, the one doing it) and who receives. */
+  function giveRecv(c) {
+    if (!c.lead || c.active.length !== 2 || !c.active.includes(c.lead)) return null;
+    return [c.lead, c.active.find((n) => n !== c.lead)];
+  }
+
+  /**
+   * Even out giving and receiving. For each two-person dare that works either way round, try the
+   * same dare with the roles swapped (same people, same pairings, same level, same clothing) and
+   * keep the swap when it brings everyone's giving and receiving closer — over the night and
+   * within each level. Turns, pairings and levels are untouched.
+   */
+  function balanceGiving(dealt, pools, players) {
+    const names = players.map((p) => p.name);
+    const night = {}, perLevel = {};
+    names.forEach((n) => { night[n] = 0; perLevel[n] = [0, 0, 0, 0, 0, 0]; });
+    const add = (c, s) => { const gr = giveRecv(c); if (!gr) return; const [g, r] = gr; night[g] += s; night[r] -= s; perLevel[g][c.level] += s; perLevel[r][c.level] -= s; };
+    dealt.forEach((c) => add(c, 1));
+    const cost = () => names.reduce((t, n) => t + 2 * night[n] * night[n] + 3 * perLevel[n].reduce((u, x) => u + x * x, 0), 0);
+    const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+    for (let pass = 0; pass < 4; pass++) {
+      let improved = false;
+      for (let i = 0; i < dealt.length; i++) {
+        const c = dealt[i], gr = giveRecv(c);
+        if (!gr) continue;
+        const flip = (pools[c.level] || []).find((x) => x.act === c.act && x.dare.id === c.dare.id && x.lead === gr[1] && same(x.active, c.active) && same(x.pairs, c.pairs));
+        if (!flip) continue;
+        const before = cost();
+        add(c, -1); add(flip, 1);
+        if (cost() < before) { dealt[i] = flip; improved = true; } else { add(flip, -1); add(c, 1); }
+      }
+      if (!improved) break;
+    }
+  }
+
   // Order within each level/clothing group so the same people don't go twice in a row.
   function reorder(cards) {
     const out = [];
@@ -977,7 +1013,10 @@
     const pool = (pools[card.level] || []).filter((c) => !usedIds.has(c.dare.id) && !avoid.has(c.act) && c.dare.clothing <= max && c.dare.clothing >= min);
     const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
     // same clothing stage as the card if possible; otherwise the lowest stage that fits
-    const lowest = (list) => {
+    const lowest = (all) => {
+      // keep the same person giving as in the card it replaces, so giving/receiving stays balanced
+      const keepRoles = all.filter((c) => c.lead === card.lead);
+      const list = keepRoles.length ? keepRoles : all;
       const same = list.filter((c) => c.dare.clothing === card.dare.clothing);
       if (same.length) return pick(same);
       const lo = Math.min(...list.map((c) => c.dare.clothing));
