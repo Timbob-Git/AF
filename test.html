@@ -255,6 +255,7 @@
 <script src="scenes-pack3.js"></script>
 <script src="scenes-pack4.js"></script>
 <script src="scenes-pack5.js"></script>
+<script src="scenes-living.js"></script>
 <script>
 const E = window.DareEngine;
 const $ = (s) => document.querySelector(s);
@@ -771,6 +772,7 @@ function done() {
     // count turns the same way the dealer does: watchers don't use one up
     E.recordPlay(night.stats, c.dare, { ...c.casting, people: turnPeople(c).map(byName).filter(Boolean) }, c.kind);
     // remember recent dares so the next few nights feel fresh
+    rememberVariation(c);
     const hist = store.get('history', []).filter((a) => a !== c.act); hist.push(c.act); store.set('history', hist.slice(-120));
   }
   night.idx++; night.sinceCheck++; night.note = '';
@@ -841,7 +843,7 @@ const PLAYING = ['dealt', 'names', 'choose', 'dare', 'skip', 'checkin'];
 const settingsSig = () => JSON.stringify({
   p: players.map((p) => [p.name, p.gender, [...(p.partners || [])].sort(), [...(p.limits || [])].sort()]),
   c: couples.map((c) => [c.members, +c.swap, !!c.rooms]), k: [...kit.props].sort(), pl: [...kit.places].sort(), s: source });
-const cardRef = (c) => c && { id: c.dare.id, level: c.level, cast: c.casting.cast ? Object.fromEntries(Object.entries(c.casting.cast).map(([k, p]) => [k, p.name])) : null };
+const cardRef = (c) => c && { id: c.dare.id, level: c.level, cast: c.casting.cast ? Object.fromEntries(Object.entries(c.casting.cast).map(([k, p]) => [k, p.name])) : null, v: c.v || null };
 function saveNight() {
   if (!PLAYING.includes(night.phase) || !night.rounds.length) return;
   const n = night;
@@ -859,6 +861,11 @@ function buildPools(plan) {
   plan.forEach((n, i) => { if (n > 0) pools[i + 1] = E.levelCandidates(i + 1, o); });
   return pools;
 }
+// a saved dare comes back with the same details it was showing
+function restoreCard(ref, pools) {
+  const c = findCard(ref, pools);
+  return c && ref.v ? { ...c, v: ref.v, dare: E.livingDare(c.dare, ref.v) } : c;
+}
 function findCard(ref, pools) {
   if (!ref) return null;
   return (pools[ref.level] || []).find((c) => c.dare.id === ref.id &&
@@ -869,9 +876,9 @@ function continueNight() {
   const pools = buildPools(s.plan);
   let lost = 0;
   const rounds = s.rounds.map((r) => {
-    const cards = r.cards.map((x) => findCard(x, pools));
+    const cards = r.cards.map((x) => restoreCard(x, pools));
     lost += cards.filter((x) => !x).length;
-    return { ...r, cards: cards.filter(Boolean), alt: findCard(r.alt, pools) };
+    return { ...r, cards: cards.filter(Boolean), alt: restoreCard(r.alt, pools) };
   });
   const idx = Math.min(s.idx, rounds.length);
   night = newNight();
@@ -956,6 +963,27 @@ function nearestFit(r, which, minC) {
 
 // ---- undo: a few seconds to take back Done, a skip or a drink ----
 let undoSnap = null, undoTimer = null;
+// ===== Living scenes: each dealt dare picks its own details once, and keeps them =====
+// The same scene comes out differently each time; the last details used for a scene are avoided next time.
+function liveCard(c, like) {
+  if (!c || c.v) return c;
+  const v = like && like.dare.id === c.dare.id && like.v ? like.v
+    : E.vary(c.dare, c.casting, rules(), (store.get('variations', {})[c.act] || []));
+  return { ...c, v, dare: E.livingDare(c.dare, v) };
+}
+function livenRounds() {
+  for (const r of night.rounds.slice(night.idx)) {
+    r.cards[0] = liveCard(r.cards[0]);
+    // side by side: the second pair does exactly the same
+    for (let i = 1; i < r.cards.length; i++) r.cards[i] = liveCard(r.cards[i], isMirror(r) ? r.cards[0] : null);
+    r.alt = liveCard(r.alt);
+  }
+}
+function rememberVariation(c) {
+  const vals = c.v ? Object.entries(c.v).filter(([k]) => k[0] !== '_').map(([, t]) => t) : [];
+  if (!vals.length) return;
+  const all = store.get('variations', {}); all[c.act] = vals; store.set('variations', all);
+}
 function cloneNight(n) {
   return { ...n, rounds: n.rounds.map((r) => ({ ...r, cards: r.cards.slice() })), used: new Set(n.used), stats: JSON.parse(JSON.stringify(n.stats)), drinks: { ...n.drinks }, picks: { ...n.picks } };
 }
@@ -1042,6 +1070,7 @@ function fitText() {
 }
 
 function renderGame(animate) {
+  if (night.rounds && night.rounds.length) livenRounds(); // every dare on its way gets its details
   screenToken++;
   clearInterval(rollIv);
   if (night.phase !== 'dare') { $('#dareText').classList.remove('animating'); $('#turnLine').classList.remove('animating'); $('#card').classList.remove('flashing'); }
@@ -1202,6 +1231,7 @@ let tSec = 0, tInt = null;
 // and when it runs out everyone stops there. Story steps use the time their own words give.
 let autoT = null, timesUp = false;
 function resetTimer() {
+  if (night.rounds && night.rounds.length) livenRounds(); // the timer needs the chosen time
   stopTimer(); timesUp = false;
   const r = curRound();
   if (!r) tSec = 60;

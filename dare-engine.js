@@ -355,6 +355,10 @@
         t = t.split('{' + k + '}').join(fmt(p));
       });
     }
+    // a living scene shown before it's dealt (e.g. in the dare list): say what changes each time
+    const LABEL = { time: 'a set time', spot: 'a spot that changes', path: 'one place to another', pace: 'at a pace that changes', kiss: 'kisses that change',
+      hand: 'a touch that changes', touch: 'a touch that changes', rule: 'follow a rule that changes', finish: 'finishes in a way that changes' };
+    t = t.replace(/\[\[(\w+)(?::[A-D])?\]\]/g, (m, n) => (html ? `<i style="opacity:.75">‹${LABEL[n] || n}›</i>` : `‹${LABEL[n] || n}›`));
     return t;
   }
 
@@ -717,6 +721,90 @@
   }
 
   // ---------- dealing a balanced night ----------
+  // ---------- living scenes ----------
+  // A scene's text can hold slots like [[spot:B]] or [[time]]. Each time a scene is dealt, every slot is
+  // filled with one option that suits the scene's level, its clothing stage and who's in it, so the same
+  // scene plays out differently night to night. An option is [text, fromLevel, fromClothing, extra]:
+  // extra.g = only when the slot's person has that gender; extra.swap = only between people who aren't
+  // a couple; extra.secs = the dare's time; extra.upTo = not above this level.
+  const SLOTS = {
+    // how long, in words; it also sets the timer
+    time: [['forty-five seconds', 1, 1, { secs: 45, upTo: 1 }], ['sixty seconds', 1, 1, { secs: 60, upTo: 2 }], ['ninety seconds', 1, 1, { secs: 90, upTo: 3 }],
+      ['two minutes', 2, 1, { secs: 120 }], ['two and a half minutes', 3, 1, { secs: 150 }], ['three minutes', 4, 1, { secs: 180 }]],
+    // a place on the body, for kissing or touching
+    // (written to follow a name: "Emma's [[spot:B]]")
+    spot: [['inner wrist', 1, 1], ['neck', 1, 1], ['collarbone', 1, 1], ['earlobe', 1, 1], ['jawline', 1, 1], ['palm', 1, 1, { upTo: 2 }],
+      ['throat', 1, 1], ['nape', 1, 1], ['shoulder', 1, 1],
+      ['stomach', 2, 2], ['hip bones', 2, 2], ['lower back', 2, 2], ['inner thigh', 2, 2], ['ribs', 2, 2],
+      ['cleavage', 2, 2, { g: 'F' }], ['chest', 2, 2, { g: 'M' }], ['breasts', 3, 3, { g: 'F' }], ['nipples', 3, 3], ['upper inner thigh', 3, 3]],
+    // where to begin and end: a path across the body ("from X to Y")
+    path: [['ear to collarbone', 1, 1], ['wrist to shoulder', 1, 1], ['jaw to the hollow of the throat', 1, 1], ['one shoulder to the other', 1, 1],
+      ['knee to hip', 2, 2], ['navel to the waistband', 2, 2], ['the small of the back to the nape of the neck', 2, 2], ['collarbone to navel', 2, 2],
+      ['ankle to the top of the inner thigh', 3, 3], ['throat to navel', 3, 3], ['the breasts down to the hips', 3, 3, { g: 'F' }]],
+    // how: the pace or manner
+    pace: [['agonisingly slowly', 1, 1], ['slowly, then even slower', 1, 1], ['in time with the music', 1, 1], ['matching every breath {B} takes', 1, 1],
+      ['softly at first and a little firmer each time', 1, 1], ['as if there is all the time in the world', 1, 1], ['pausing every few seconds', 1, 1]],
+    // what with
+    touch: [['just fingertips', 1, 1], ['just {A:their} lips', 1, 1], ['only warm breath, without touching', 1, 1, { upTo: 3 }], ['the lightest trail of fingernails', 1, 1],
+      ['the back of {A:their} hand', 1, 1], ['slow open-mouthed kisses', 2, 1], ['the tip of {A:their} tongue', 3, 2]],
+    // what {A} touches with, by hand
+    hand: [['just fingertips', 1, 1], ['two fingers', 1, 1], ['the flat of {A:their} palm', 1, 1], ['the lightest trail of fingernails', 1, 1], ['the back of {A:their} hand', 1, 1]],
+    // a small rule for the person on the receiving end
+    rule: [['stay perfectly silent', 1, 1], ['keep {B:their} hands behind {B:their} back', 1, 1], ['keep {B:their} eyes closed', 1, 1],
+      ['keep {B:their} eyes on {B.spouse}', 1, 1, { swap: true }], ['stay completely still', 1, 1],
+      ['describe out loud exactly what {B:they} can feel', 2, 1], ['keep {B:their} hands on top of {B:their} head', 1, 1]],
+    // how the moment ends
+    finish: [['finishes with one long kiss on the lips', 1, 1], ['finishes with a whisper of what comes later', 1, 1], ['finishes by kissing the same spot once more, very slowly', 1, 1],
+      ["finishes by telling {B.spouse} exactly how good it was", 1, 1, { swap: true }], ['finishes with a slow kiss on the neck', 1, 1], ['finishes forehead to forehead for three slow breaths', 1, 1]],
+    // a style of kissing
+    kiss: [['soft, barely-there kisses', 1, 1], ['slow, lingering kisses', 1, 1], ['kisses that get a second longer each time', 1, 1], ['little bites between kisses', 2, 1],
+      ['kisses that never quite land where {B} expects', 1, 1], ['deep, slow kisses', 2, 1]],
+  };
+  const slotKeys = (text) => uniq([...String(text).matchAll(/\[\[(\w+)(?::([A-D]))?\]\]/g)].map((m) => m[0].slice(2, -2)));
+  /** Fill a living scene for one casting: returns { key: chosen text, _secs } (empty when the scene has no slots). avoid: texts to skip if possible. */
+  function vary(dare, casting, rules, avoid = []) {
+    const keys = slotKeys([dare.text, ...(dare.steps || [])].join(' '));
+    const v = {};
+    const cast = (casting && casting.cast) || {};
+    const couple = (x, y) => x && y && rules && rules.spouseOf[x.name] === y.name;
+    for (const key of keys) {
+      const [name, role] = key.split(':');
+      const list = SLOTS[name];
+      if (!list) continue;
+      const who = cast[role || 'B'];
+      const fits = list.filter(([, lvl, clo, x = {}]) => dare.intensity >= lvl && dare.clothing >= clo && (!x.upTo || dare.intensity <= x.upTo) &&
+        (!x.g || (who && who.gender === x.g)) && (!x.swap || (cast.A && cast.B && !couple(cast.A, cast.B))));
+      if (!fits.length) continue;
+      // prefer options not used for this scene last time, and the ones nearest the scene's own level
+      const fresh = fits.filter(([t]) => !avoid.includes(t));
+      const pool = fresh.length ? fresh : fits;
+      const top = Math.max(...pool.map(([, lvl]) => lvl));
+      const weighted = pool.flatMap((o) => (o[1] === top && top > 1 ? [o, o] : [o]));
+      const [t, , , x = {}] = pick(weighted);
+      v[key] = t;
+      if (x.secs) v._secs = x.secs;
+    }
+    return v;
+  }
+  const fillSlots = (text, v) => String(text).replace(/\[\[(\w+(?::[A-D])?)\]\]/g, (m, k) => (v && v[k] != null ? v[k] : m));
+  /** A copy of the dare with its slots filled in (text, steps and time). */
+  function livingDare(dare, v) {
+    if (!v || !Object.keys(v).length) return dare;
+    return { ...dare, text: fillSlots(dare.text, v), ...(dare.steps ? { steps: dare.steps.map((s) => fillSlots(s, v)) } : {}),
+      duration: v._secs || dare.duration, living: true };
+  }
+  /** Turn existing scenes into living ones: { sceneId: newText }. Ids not in the library are ignored. */
+  function liven(map) {
+    let n = 0;
+    for (const [id, text] of Object.entries(map)) {
+      const act = ACTS.find((a) => a.id === id);
+      if (!act) continue;
+      act.text = text; n++;
+    }
+    _allGen = null;
+    return n;
+  }
+
   let _allGen = null;
 
   /** Add a pack of scenes (same row format as ACTS). Ids already in the library are ignored. Returns how many were added. */
@@ -1042,6 +1130,7 @@
     castings, kindOf, spouseCheck, recordPlay, undoPlay, emptyStats, nextDare, partyNext, stagePool,
     blocker, kitAllows, render, generate, generateAll, generateNight, esc, defaultDuration,
     dealNight, substitute, levelCandidates, dealReport, addScenes, secsFromText,
+    SLOTS, slotKeys, vary, fillSlots, livingDare, liven,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.DareEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);
