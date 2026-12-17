@@ -849,13 +849,26 @@
     return /\{[A-D]\.spouse\}/.test([d.text, ...(d.steps || [])].join(' '));
   }
 
-  /** Every playable (dare, casting) at one level. o.noWatch leaves out swaps someone has to watch. */
+  // Words that tie a dare to what people are wearing. A dare without any of them (a kiss, a touch on
+  // the neck) works whatever stage the group is at, so it can be played after everyone has undressed.
+  const CLOTHING_WORDS = /cloth|dress|shirt|neckline|button|zip|pocket|underwear|bra\b|knicker|panties|boxers|lingerie|top\b|jean|skirt|sleeve|collar|belt|waistband|lace|strip|naked|bare|skin|takes? off|takes? .{0,20}off|piece|layer|fabric|silk|outfit|item|wear/i;
+  const anyStage = (d) => !CLOTHING_WORDS.test([d.text, ...(d.steps || [])].join(' '));
+
+  /**
+   * Every playable (dare, casting) at one level. o.noWatch leaves out swaps someone has to watch.
+   * o.stage (1 clothed, 2 underwear, 3 naked) = how undressed the group already is at the start:
+   * dares that need more clothes on are left out, except ones whose words don't depend on clothing,
+   * which are counted as being at that stage.
+   */
   function levelCandidates(level, o) {
-    const { players, rules, kit, deck = [], source = 'both', clothingMax = [1, 2, 3, 3, 3], noWatch = false } = o;
+    const { players, rules, kit, deck = [], source = 'both', noWatch = false, stage = 1 } = o;
+    const clothingMax = (o.clothingMax || [1, 2, 3, 3, 3]).map((m) => Math.max(m, stage));
     const pool = (source === 'gen' ? [] : deck).concat(source === 'deck' ? [] : allGenerated());
     const out = [];
-    for (const d of pool) {
-      if (d.intensity !== level || d.clothing > clothingMax[level - 1] || !kitAllows(d, kit)) continue;
+    for (let d of pool) {
+      if (d.intensity !== level || !kitAllows(d, kit)) continue;
+      if (d.clothing < stage) { if (!anyStage(d)) continue; d = { ...d, clothing: stage }; }
+      if (d.clothing > clothingMax[level - 1]) continue;
       for (const c of castings(d, players, null, rules)) {
         const cts = c.cast ? normContacts(d) : [];
         const pairs = uniq(cts.map((x) => pairKey(c.cast[x.a].name, c.cast[x.b].name)));

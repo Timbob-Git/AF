@@ -257,6 +257,7 @@
 <script src="scenes-pack3.js"></script>
 <script src="scenes-pack4.js"></script>
 <script src="scenes-pack5.js"></script>
+<script src="scenes-pack6.js"></script>
 <script src="scenes-living.js"></script>
 <script>
 const E = window.DareEngine;
@@ -487,6 +488,9 @@ let plan = store.get('plan', [2, 3, 3, 3, 2]); // the custom plan
 
 // Quick start: say where things are at and how long you've got; the plan is worked out for you.
 const WHERE = [['Just getting going', 1], ['Already kissing', 2], ['Clothes are coming off', 3], ['Already swapping', 4]];
+// how undressed everyone already is: the night carries on from there and never asks for more clothes on
+const WEARING = [['Fully dressed', 1, 'start from the top'], ['Down to underwear', 2, 'no dares that need clothes on'], ['Naked', 3, 'no dares that need anything on']];
+const wearingNow = () => (quick.wearing || 1);
 const HOWLONG = [['30 min', 30], ['1 hour', 60], ['2 hours', 120], ['3 hours', 180]];
 // Rough minutes per card at each level, including reading it out and getting into position.
 const MIN_PER_CARD = [0, 2.5, 3, 4, 5, 7];
@@ -518,7 +522,7 @@ const activePlan = () => (quick.custom ? plan : makePlan(WHERE[quick.where][1], 
 // Stories take longer (one slot per step); private rooms take their own minutes.
 const roundsMinutes = (rounds) => Math.round(rounds.reduce((s, r) => s + (r.rooms ? r.rooms + 2
   : MIN_PER_CARD[roundLevel(r)] * (r.cards.length > 1 ? 1.15 : 1) * (r.cards[0].dare.steps ? 1 + 0.6 * r.cards[0].dare.steps.length : 1)), 0) / 5) * 5;
-function setQuick(k, v) { quick[k] = v; if (k !== 'custom') quick.custom = false; store.set('quick', quick); renderGame(); }
+function setQuick(k, v) { quick[k] = v; if (k !== 'custom' && k !== 'wearing') quick.custom = false; store.set('quick', quick); renderGame(); }
 const drinkFor = (level) => (level <= 2 ? 'a sip' : level === 3 ? 'two big sips' : 'a shot');
 
 // Game options (Setup → Kit)
@@ -552,7 +556,7 @@ const curRound = () => night.rounds[night.idx];
 const roundLevel = (r) => r.cards[0].level;
 const roundClothing = (r) => Math.max(...r.cards.map((c) => c.dare.clothing));
 /** The group's clothing stage before round `idx`: the furthest any earlier round has gone. */
-const clothingBefore = (rounds, idx) => rounds.slice(0, idx).reduce((m, r) => Math.max(m, roundClothing(r)), 0);
+const clothingBefore = (rounds, idx) => rounds.slice(0, idx).reduce((m, r) => Math.max(m, roundClothing(r)), night.startClothing || 0);
 const turnPeople = (c) => (c.active || c.casting.people.map((p) => p.name));
 let wakeLock = null;
 async function keepAwake() { try { wakeLock = await navigator.wakeLock.request('screen'); } catch {} }
@@ -781,9 +785,9 @@ function dealCards() {
   const p = activePlan().slice();
   if (!p.some((n) => n > 0)) return alert('Choose at least one dare at some level.');
   hideUndo();
-  night = newNight(); night.plan = p; night.phase = 'dealing'; renderGame();
+  night = newNight(); night.plan = p; night.startClothing = wearingNow(); night.phase = 'dealing'; renderGame();
   setTimeout(() => {
-    const d = E.dealNight({ perLevel: p, players, rules: rules(), kit, deck: deck(), source, noWatch, recent: store.get('history', []), rested: restedNow() });
+    const d = E.dealNight({ perLevel: p, players, rules: rules(), kit, deck: deck(), source, noWatch, stage: night.startClothing, recent: store.get('history', []), rested: restedNow() });
     night.deal = d; night.used = new Set(d.cards.map((c) => c.dare.id));
     night.sig = settingsSig(); // the settings this night was dealt for
     night.rounds = buildRounds(d.cards);
@@ -917,7 +921,7 @@ function skipLevel() {
   while (night.idx < night.rounds.length && roundLevel(night.rounds[night.idx]) <= lvl) night.idx++;
   night.sinceCheck = 0; night.skipCheck = true; draw();
 }
-function endNight() { stopTimer(); night.phase = 'end'; clearSaved(); renderGame(true); try { wakeLock && wakeLock.release(); } catch {} }
+function endNight() { stopTimer(); night.phase = 'end'; clearSaved(); if (quick.wearing > 1) { quick.wearing = 1; store.set('quick', quick); } /* next game starts dressed again */ renderGame(true); try { wakeLock && wakeLock.release(); } catch {} }
 
 // ===== 1. Keep the night safe: saved after every step, offered back when the app reopens =====
 // The deal's big candidate lists aren't stored (too large for the phone); they're rebuilt from your
@@ -932,7 +936,7 @@ function saveNight() {
   if (!PLAYING.includes(night.phase) || !night.rounds.length) return;
   const n = night;
   store.set(SAVE_KEY, {
-    v: 1, savedAt: Date.now(), sig: n.sig, plan: n.plan, idx: n.idx, phase: n.phase, nextLevel: n.nextLevel,
+    v: 1, savedAt: Date.now(), sig: n.sig, plan: n.plan, startClothing: n.startClothing || 1, idx: n.idx, phase: n.phase, nextLevel: n.nextLevel,
     sinceCheck: n.sinceCheck, used: [...n.used], stats: n.stats, drinks: n.drinks, picks: n.picks,
     report: n.deal && n.deal.report, shortfalls: (n.deal && n.deal.shortfalls) || [],
     rounds: n.rounds.map((r) => ({ cards: r.cards.map(cardRef), alt: cardRef(r.alt), step: r.step || 0, streak: r.streak || null, rooms: r.rooms || 0, mirror: !!r.mirror, wait: r.wait || null, chooser: r.chooser || null })),
@@ -940,8 +944,8 @@ function saveNight() {
 }
 function clearSaved() { try { localStorage.removeItem('af3.' + SAVE_KEY); } catch {} }
 function savedNight() { const s = store.get(SAVE_KEY, null); return s && s.v === 1 && Date.now() - s.savedAt < 18 * 3600e3 && s.rounds && s.idx < s.rounds.length ? s : null; }
-function buildPools(plan) {
-  const o = { players, rules: rules(), kit, deck: deck(), source, noWatch }, pools = {};
+function buildPools(plan, stage = night.startClothing || 1) {
+  const o = { players, rules: rules(), kit, deck: deck(), source, noWatch, stage }, pools = {};
   plan.forEach((n, i) => { if (n > 0) pools[i + 1] = E.levelCandidates(i + 1, o); });
   return pools;
 }
@@ -958,7 +962,7 @@ function findCard(ref, pools) {
 }
 function continueNight() {
   const s = savedNight(); if (!s) return renderGame();
-  const pools = buildPools(s.plan);
+  const pools = buildPools(s.plan, s.startClothing || 1);
   let lost = 0;
   const rounds = s.rounds.map((r) => {
     const cards = r.cards.map((x) => restoreCard(x, pools));
@@ -967,7 +971,7 @@ function continueNight() {
   });
   const idx = Math.min(s.idx, rounds.length);
   night = newNight();
-  Object.assign(night, { plan: s.plan, rounds, idx, used: new Set(s.used), stats: s.stats, drinks: s.drinks || {}, picks: s.picks || {},
+  Object.assign(night, { plan: s.plan, startClothing: s.startClothing || 1, rounds, idx, used: new Set(s.used), stats: s.stats, drinks: s.drinks || {}, picks: s.picks || {},
     sinceCheck: s.sinceCheck || 0, sig: s.sig, nextLevel: s.nextLevel, deal: { pools, report: s.report, shortfalls: s.shortfalls } });
   night.rounds = night.rounds.filter((r, i) => r.cards.length || i < idx);
   keepAwake();
@@ -1014,7 +1018,7 @@ function updateRemaining() {
   const laterPlan = night.plan.map((n, i) => (i + 1 > curLevel ? n : 0));
   if (laterPlan.some((n) => n > 0)) {
     const tonight = night.rounds.flatMap((r) => r.cards.map((c) => c.act));
-    const d = E.dealNight({ perLevel: laterPlan, players, rules: R, kit, deck: deck(), source, noWatch, recent: [...store.get('history', []), ...tonight], rested: restedNow() });
+    const d = E.dealNight({ perLevel: laterPlan, players, rules: R, kit, deck: deck(), source, noWatch, stage: night.startClothing || 1, recent: [...store.get('history', []), ...tonight], rested: restedNow() });
     Object.assign(night.deal.pools, d.pools);
     d.cards.forEach((c) => night.used.add(c.dare.id));
     later = buildRounds(d.cards);
@@ -1190,6 +1194,8 @@ function renderGame(animate) {
     panels = `<div class="panel">
       <label class="h" style="margin-top:0;color:var(--pink)">Where are we?</label>
       <div class="grid2">${WHERE.map(([t], i) => tile(!quick.custom && quick.where === i, t, `starts at level ${WHERE[i][1]}`, `setQuick('where',${i})`)).join('')}</div>
+      <label class="h">What are you wearing right now?</label>
+      <div class="grid2">${WEARING.map(([t, s, sub]) => tile(wearingNow() === s, t, sub, `setQuick('wearing',${s})`)).join('')}</div>
       <label class="h">How long have we got?</label>
       <div class="grid2">${HOWLONG.map(([t, m], i) => { const s = WHERE[quick.where][1], n = makePlan(s, turnsFor(s, m)).reduce((x, y) => x + y, 0); return tile(!quick.custom && quick.len === i, t, `${n} turn${n === 1 ? '' : 's'} each`, `setQuick('len',${i})`); }).join('')}</div>
       <p class="muted" style="margin-top:12px">${quick.custom ? 'Using your custom plan' : `Dealing levels ${from}–5`}: ${ap.reduce((x, y) => x + y, 0)} turns each, about ${Math.round(planMinutes(ap) / 5) * 5} min.</p>
