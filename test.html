@@ -493,7 +493,7 @@ const WEARING = [['Fully dressed', 1, 'start from the top'], ['Down to underwear
 const wearingNow = () => (quick.wearing || 1);
 const HOWLONG = [['30 min', 30], ['1 hour', 60], ['2 hours', 120], ['3 hours', 180]];
 // Rough minutes per card at each level, including reading it out and getting into position.
-const MIN_PER_CARD = [0, 2.5, 3, 4, 5, 7];
+const MIN_PER_CARD = [0, 2.5, 3, 4, 4.5, 6]; // timers are 30 seconds to 2 minutes
 let quick = store.get('quick', { where: 0, len: 1, custom: false });
 if (!HOWLONG[quick.len]) quick.len = 1;
 let drinkSkip = store.get('drinkSkip', true);
@@ -956,7 +956,7 @@ function buildPools(plan, stage = night.startClothing || 1) {
 function restoreCard(ref, pools) {
   let c = ref && ref.chain ? makeChain(ref.chain.map((id) => findCard({ ...ref, id }, pools))) : findCard(ref, pools);
   if (c && ref.bonus) c = { ...c, bonus: true };
-  return c && ref.v ? { ...c, v: ref.v, dare: E.livingDare(c.dare, ref.v) } : c;
+  return c && ref.v ? { ...c, v: ref.v, dare: E.livingDare(c.dare, ref.v, { short: true }) } : c;
 }
 function findCard(ref, pools) {
   if (!ref) return null;
@@ -1062,8 +1062,8 @@ let undoSnap = null, undoTimer = null;
 function liveCard(c, like) {
   if (!c || c.v) return c;
   const v = like && like.dare.id === c.dare.id && like.v ? like.v
-    : E.vary(c.dare, c.casting, rules(), (store.get('variations', {})[c.act] || []), { noWatch });
-  return { ...c, v, dare: E.livingDare(c.dare, v) };
+    : E.vary(c.dare, c.casting, rules(), (store.get('variations', {})[c.act] || []), { noWatch, short: true });
+  return { ...c, v, dare: E.livingDare(c.dare, v, { short: true }) }; // every timer 30 seconds to 2 minutes
 }
 function livenRounds() {
   for (const r of night.rounds.slice(night.idx)) {
@@ -1334,6 +1334,7 @@ function resetTimer() {
   else if (r.rooms) tSec = r.rooms * 60;
   else if (r.cards.some((c) => c.dare.steps)) tSec = Math.max(...r.cards.map((c) => partSecs(c, r))); // each story step: its own time, or 90 seconds
   else tSec = Math.max(...r.cards.map((c) => c.dare.duration || 60));
+  if (r && !r.rooms) tSec = Math.max(30, Math.min(120, tSec)); // every dare: 30 seconds to 2 minutes
   renderTimer();
   if (autoTimer && r && !r.rooms) autoT = setTimeout(() => { if (night.phase === 'dare' && !tInt && tSec > 0) toggleTimer(); }, 2200);
 }

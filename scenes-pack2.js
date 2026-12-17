@@ -89,7 +89,7 @@
 
     // ================= LEVEL 5 · Full on =================
     ['p5-inch', 'Inch by Inch', '{A} slides into {B} one inch at a time, stopping to kiss her at every inch, and only goes deeper when she pulls him in.', MF, 5, 3, ['penetration', 'kissing'], []],
-    ['p5-dontmove', 'Hold Still', "{A} is inside {B} and neither may move for 30 seconds, only kiss. Then {B} gets a minute to move however she likes, then {A} gets one.", MF, 5, 3, ['penetration', 'kissing'], [], { secs: 180 }],
+    ['p5-dontmove', 'Hold Still', "{A} is inside {B} and neither may move for 30 seconds, only kiss. Then {B} gets a minute to move however she likes, then {A} gets a minute.", MF, 5, 3, ['penetration', 'kissing'], [], { secs: 180 }],
     ['p5-callit', 'On the Clock', '{A} and {B}, any position, for exactly three minutes. When the timer goes, stop wherever you are and save the rest for later.', MF, 5, 3, ['penetration'], []],
     ['p5-shoulders', 'On His Shoulders', "{B} lies at the edge of the bed with her legs over {A}'s shoulders, and {A} takes her slowly, watching her face the whole time.", MF, 5, 3, ['penetration'], [], { places: ['bed'] }],
     ['p5-spoon', 'Lazy Spoon', "{A} and {B} lie on their sides, {A} behind, and have sex slowly while {A} plays with her clit. No speeding up allowed.", MF, 5, 3, ['penetration', 'hands'], []],

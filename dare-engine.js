@@ -495,7 +495,7 @@
 
     // ================= LEVEL 5 · Full on (intercourse) =================
     ['slowmo', 'Slow Motion', '{A} fucks {B} in slow motion, one stroke every three seconds for a full minute. After that, {B} sets the speed for the rest.', MF, 5, 3, ['penetration'], [], { secs: 240 }],
-    ['threepositions', 'Three Positions', '{A} and {B} have sex in three positions for one minute each. {B} picks them, and when the third minute is up, they stop.', MF, 5, 3, ['penetration'], [], { secs: 180 }],
+    ['threepositions', 'Three Positions', '{A} and {B} have sex in three positions for one minute each. {B} picks them, and when the timer goes, they stop.', MF, 5, 3, ['penetration'], [], { secs: 180 }],
     ['handsup', 'Hands Up', '{B} rides {A} while holding his wrists above his head. He only gets his hands back when she places them where she wants them.', MF, 5, 3, ['penetration', 'restraint'], []],
     ['reflection', 'Reflection', 'In front of the mirror, {A} takes {B} from behind while she watches herself, and he has to hold her eyes in the reflection the whole time.', MF, 5, 3, ['penetration'], [], { places: ['mirror'] }],
     ['notyet5', 'Not Yet', '{A} fucks {B}, but has to stop and pull out every time she says "not yet". She decides when it\'s finally allowed.', MF, 5, 3, ['penetration'], []],
@@ -732,6 +732,9 @@
     // how long, in words; it also sets the timer
     time: [['forty-five seconds', 1, 1, { secs: 45, upTo: 1 }], ['sixty seconds', 1, 1, { secs: 60, upTo: 2 }], ['ninety seconds', 1, 1, { secs: 90, upTo: 3 }],
       ['two minutes', 2, 1, { secs: 120 }], ['two and a half minutes', 3, 1, { secs: 150 }], ['three minutes', 4, 1, { secs: 180 }]],
+    // the same with every timer between 30 seconds and 2 minutes (used with opts.short)
+    timeShort: [['thirty seconds', 1, 1, { secs: 30, upTo: 1 }], ['forty-five seconds', 1, 1, { secs: 45, upTo: 2 }], ['sixty seconds', 1, 1, { secs: 60, upTo: 3 }],
+      ['ninety seconds', 1, 1, { secs: 90 }], ['two minutes', 2, 1, { secs: 120 }]],
     // a place on the body, for kissing or touching
     // (written to follow a name: "Emma's [[spot:B]]")
     spot: [['inner wrist', 1, 1], ['neck', 1, 1], ['collarbone', 1, 1], ['earlobe', 1, 1], ['jawline', 1, 1], ['palm', 1, 1, { upTo: 2 }],
@@ -770,7 +773,7 @@
     const couple = (x, y) => x && y && rules && rules.spouseOf[x.name] === y.name;
     for (const key of keys) {
       const [name, role] = key.split(':');
-      const list = SLOTS[name];
+      const list = SLOTS[name === 'time' && opts.short ? 'timeShort' : name];
       if (!list) continue;
       const who = cast[role || 'B'];
       const fits = list.filter(([, lvl, clo, x = {}]) => dare.intensity >= lvl && dare.clothing >= clo && (!x.upTo || dare.intensity <= x.upTo) &&
@@ -788,11 +791,54 @@
     return v;
   }
   const fillSlots = (text, v) => String(text).replace(/\[\[(\w+(?::[A-D])?)\]\]/g, (m, k) => (v && v[k] != null ? v[k] : m));
-  /** A copy of the dare with its slots filled in (text, steps and time). */
-  function livingDare(dare, v) {
-    if (!v || !Object.keys(v).length) return dare;
-    return { ...dare, text: fillSlots(dare.text, v), ...(dare.steps ? { steps: dare.steps.map((s) => fillSlots(s, v)) } : {}),
-      duration: v._secs || dare.duration, living: true };
+  // ---------- timers: every dare runs between 30 seconds and 2 minutes ----------
+  const MIN_SECS = 30, MAX_SECS = 120;
+  const NUM = { a: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, ten: 10, fifteen: 15, twenty: 20, thirty: 30, 'forty-five': 45, sixty: 60, ninety: 90 };
+  const SAY = [[15, 'fifteen seconds'], [20, 'twenty seconds'], [30, 'thirty seconds'], [45, 'forty-five seconds'], [60, 'one minute'], [90, 'ninety seconds'], [120, 'two minutes']];
+  const TIME_RE = /\b(?:(two and a half) minutes|(a minute and a half)|(half a minute)|(a|one|two|three|four|five|six|\d+)( more)? minutes?|(ten|fifteen|twenty|thirty|forty-five|sixty|ninety|\d+) seconds)\b/gi;
+  /** Scale every time in a text ("for three minutes", "every 30 seconds") by `factor`, to the nearest easy-to-say time. */
+  function scaleTimes(text, factor) {
+    if (factor >= 1) return text;
+    return String(text).replace(TIME_RE, (m, twoHalf, minHalf, halfMin, nMin, more, nSec) => {
+      const secs = twoHalf ? 150 : minHalf ? 90 : halfMin ? 30 : nMin ? (/\d/.test(nMin) ? +nMin : NUM[nMin.toLowerCase()]) * 60 : /\d/.test(nSec) ? +nSec : NUM[nSec.toLowerCase()];
+      if (!secs || secs < 20) return m; // short pauses ("ten seconds") stay as they are
+      const target = secs * factor;
+      const [s, words] = SAY.reduce((b, x) => (Math.abs(x[0] - target) < Math.abs(b[0] - target) ? x : b));
+      if (s === secs) return m;
+      let out = more ? words.replace(/^(\S+) /, '$1 more ') : words;
+      if (/^[A-Z]/.test(m)) out = out[0].toUpperCase() + out.slice(1);
+      return out;
+    // "for two more" (the minutes are understood): shorten the same way, or say "the same again"
+    }).replace(/\b(one|two|three|four) more\b(?! (minute|second))/gi, (m, n) => {
+      const mins = NUM[n.toLowerCase()] * factor;
+      const out = mins === 1 ? 'one more' : mins === 2 ? 'two more' : 'the same again';
+      return /^[A-Z]/.test(m) ? out[0].toUpperCase() + out.slice(1) : out;
+    });
+  }
+  /** The dare with its timer kept within 30 seconds to 2 minutes, and the times in its words shortened to match. */
+  // the usual time for a dare that doesn't say one in its words, by level
+  const SHORT_DEFAULT = [45, 60, 90, 90, 120];
+  function fitTime(dare) {
+    const words = [dare.text, ...(dare.steps || [])].join(' ');
+    let dur = dare.duration || 60;
+    if (!new RegExp(TIME_RE.source, 'i').test(words) && dur === defaultDuration(dare.intensity)) {
+      dur = SHORT_DEFAULT[Math.max(0, Math.min(4, dare.intensity - 1))];
+      if (dur !== dare.duration) dare = { ...dare, duration: dur };
+    }
+    const longest = Math.max(dur, secsFromText(dare.text));
+    const stepLong = (dare.steps || []).some((s, i) => Math.max((dare.stepSecs || [])[i] || 0, secsFromText(s)) > MAX_SECS);
+    if (longest <= MAX_SECS && dur >= MIN_SECS && !stepLong) return dare;
+    const out = { ...dare, text: scaleTimes(dare.text, MAX_SECS / longest), duration: Math.max(MIN_SECS, Math.min(MAX_SECS, dur)) };
+    if (dare.steps) out.steps = dare.steps.map((s, i) => { const l = Math.max((dare.stepSecs || [])[i] || 0, secsFromText(s)); return l > MAX_SECS ? scaleTimes(s, MAX_SECS / l) : s; });
+    if (dare.stepSecs) out.stepSecs = dare.stepSecs.map((x) => Math.max(MIN_SECS, Math.min(MAX_SECS, x)));
+    return out;
+  }
+  /** A copy of the dare with its slots filled in (text, steps and time). opts.short keeps its timer within 30 seconds to 2 minutes. */
+  function livingDare(dare, v, opts = {}) {
+    const fit = opts.short ? fitTime : (d) => d;
+    if (!v || !Object.keys(v).length) return fit(dare);
+    return fit({ ...dare, text: fillSlots(dare.text, v), ...(dare.steps ? { steps: dare.steps.map((s) => fillSlots(s, v)) } : {}),
+      duration: v._secs || dare.duration, living: true });
   }
   /** Turn existing scenes into living ones: { sceneId: newText }. Ids not in the library are ignored. */
   function liven(map) {
@@ -1182,7 +1228,7 @@
     castings, kindOf, spouseCheck, recordPlay, undoPlay, emptyStats, nextDare, partyNext, stagePool,
     blocker, kitAllows, render, generate, generateAll, generateNight, esc, defaultDuration,
     dealNight, substitute, levelCandidates, dealReport, addScenes, secsFromText,
-    SLOTS, slotKeys, vary, fillSlots, livingDare, liven, watchedSwap, FAMILIES, familyOf,
+    SLOTS, slotKeys, vary, fillSlots, livingDare, liven, watchedSwap, FAMILIES, familyOf, fitTime, scaleTimes,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.DareEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);
