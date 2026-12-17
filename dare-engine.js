@@ -1027,9 +1027,11 @@
       const lo = Math.min(...list.map((c) => c.dare.clothing));
       return pick(list.filter((c) => c.dare.clothing === lo));
     };
-    const exact = pool.filter((c) => same(c.pairs, card.pairs) && same(c.people, card.people));
+    // the same people must take a turn (watchers don't), or everyone's turn counts would shift
+    const sameTurns = (c) => same(c.people, card.people) && same(c.active || c.people, card.active || card.people);
+    const exact = pool.filter((c) => same(c.pairs, card.pairs) && sameTurns(c));
     if (exact.length) return lowest(exact);
-    const people = pool.filter((c) => same(c.people, card.people));
+    const people = pool.filter(sameTurns);
     return people.length ? lowest(people) : null;
   }
 

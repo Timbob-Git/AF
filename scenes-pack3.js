@@ -80,7 +80,7 @@
       steps: ['Keep going: she reaches down and strokes him against her.', 'Keep going: she takes him inside and rides him at her own pace.'] }],
     ['arc-s-nod', 'With a Nod', "{A} kisses {B}'s neck while {B.spouse} watches.", ANY2, 4, 3, ['kissing', 'hands', 'oral'], [], {
       rel: 'swap', steps: ["Keep going: {B.spouse} nods, and {A}'s hands may wander.", "Keep going: {B.spouse} says 'go on', and {A} goes down on {B}."] }],
-    ['arc-s-handover', 'Handed Over', '{B.spouse} kisses {B} and undresses her.', MF, 5, 3, ['penetration', 'hands'], [], {
+    ['arc-s-handover', 'Handed Over', '{B.spouse} kisses {B} slowly and runs his hands all over her.', MF, 5, 3, ['penetration', 'hands'], [], {
       rel: 'swap', steps: ['Keep going: {B.spouse} hands {B} to {A}, who picks up exactly where {B.spouse} left off.', "Keep going: {A} takes {B} slowly while {B.spouse} holds her hand."] }],
     ['arc-girls', 'Just Us Girls', '{A} and {B} kiss, slowly, while the men watch.', FF, 4, 2, ['kissing', 'hands', 'oral'], [], {
       steps: ["Keep going: they undress each other, hands everywhere.", 'Keep going: {A} goes down on {B}.'] }],
@@ -93,15 +93,15 @@
     ['arc-ffm', 'Shared', '{A} and {C} kiss each other in front of {B}.', FFM, 4, 2, ['kissing', 'hands', 'oral'], [], {
       contacts: [C('A', 'C', ['kissing', 'hands']), C('A', 'B', ['hands', 'oral']), C('C', 'B', ['hands', 'oral'])],
       steps: ['Keep going: they undress him together.', 'Keep going: they share him with their mouths.'] }],
-    ['arc-ffm5', 'Taking Turns', '{A} and {C} undress each other while {B} watches.', FFM, 5, 3, ['kissing', 'hands', 'penetration'], [], {
+    ['arc-ffm5', 'Taking Turns', '{A} and {C} kiss and touch each other while {B} watches.', FFM, 5, 3, ['kissing', 'hands', 'penetration'], [], {
       contacts: [C('A', 'C', ['kissing', 'hands']), C('A', 'B', ['penetration']), C('C', 'B', ['penetration'])],
       steps: ['Keep going: {A} rides {B} while {C} kisses her.', 'Keep going: they swap, and {C} rides him while {A} kisses her.'] }],
     ['arc-four', 'Side by Side', 'Side by side: {A} kisses {B} while {C} kisses {D}.', MFMF, 4, 2, ['kissing', 'hands', 'oral'], [], {
       contacts: [C('A', 'B', ['kissing', 'hands', 'oral']), C('C', 'D', ['kissing', 'hands', 'oral'])],
       steps: ['Keep going: hands everywhere, both pairs.', 'Keep going: the men go down on the women, side by side.'] }],
-    ['arc-four5', 'All Together', 'The women undress the men, side by side: {B} undresses {A} and {D} undresses {C}.', MFMF, 5, 3, ['hands', 'penetration', 'kissing'], [], {
+    ['arc-four5', 'All Together', 'The women push the men down onto the bed side by side and straddle them: {B} on {A}, {D} on {C}.', MFMF, 5, 3, ['hands', 'penetration', 'kissing'], [], {
       contacts: [C('B', 'A', ['hands', 'penetration']), C('D', 'C', ['hands', 'penetration']), C('B', 'D', ['kissing'])],
-      steps: ['Keep going: they push the men down onto the bed and climb on.', 'Keep going: the women ride them side by side, kissing each other.'] }],
+      steps: ['Keep going: they stroke the men against them, slowly, without letting them in yet.', 'Keep going: the women ride them side by side, kissing each other.'] }],
   ];
 
   E.addScenes(PACK);
