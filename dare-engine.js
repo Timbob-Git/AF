@@ -726,7 +726,8 @@
   // filled with one option that suits the scene's level, its clothing stage and who's in it, so the same
   // scene plays out differently night to night. An option is [text, fromLevel, fromClothing, extra]:
   // extra.g = only when the slot's person has that gender; extra.swap = only between people who aren't
-  // a couple; extra.secs = the dare's time; extra.upTo = not above this level.
+  // a couple; extra.secs = the dare's time; extra.upTo = not above this level; extra.watch = someone's spouse
+  // looks on (left out when the couples would rather not watch each other swap).
   const SLOTS = {
     // how long, in words; it also sets the timer
     time: [['forty-five seconds', 1, 1, { secs: 45, upTo: 1 }], ['sixty seconds', 1, 1, { secs: 60, upTo: 2 }], ['ninety seconds', 1, 1, { secs: 90, upTo: 3 }],
@@ -751,18 +752,18 @@
     hand: [['just fingertips', 1, 1], ['two fingers', 1, 1], ['the flat of {A:their} palm', 1, 1], ['the lightest trail of fingernails', 1, 1], ['the back of {A:their} hand', 1, 1]],
     // a small rule for the person on the receiving end
     rule: [['stay perfectly silent', 1, 1], ['keep {B:their} hands behind {B:their} back', 1, 1], ['keep {B:their} eyes closed', 1, 1],
-      ['keep {B:their} eyes on {B.spouse}', 1, 1, { swap: true }], ['stay completely still', 1, 1],
+      ['keep {B:their} eyes on {B.spouse}', 1, 1, { swap: true, watch: true }], ['stay completely still', 1, 1],
       ['describe out loud exactly what {B:they} can feel', 2, 1], ['keep {B:their} hands on top of {B:their} head', 1, 1]],
     // how the moment ends
     finish: [['finishes with one long kiss on the lips', 1, 1], ['finishes with a whisper of what comes later', 1, 1], ['finishes by kissing the same spot once more, very slowly', 1, 1],
-      ["finishes by telling {B.spouse} exactly how good it was", 1, 1, { swap: true }], ['finishes with a slow kiss on the neck', 1, 1], ['finishes forehead to forehead for three slow breaths', 1, 1]],
+      ["finishes by telling {B.spouse} exactly how good it was", 1, 1, { swap: true, watch: true }], ['finishes with a slow kiss on the neck', 1, 1], ['finishes forehead to forehead for three slow breaths', 1, 1]],
     // a style of kissing
     kiss: [['soft, barely-there kisses', 1, 1], ['slow, lingering kisses', 1, 1], ['kisses that get a second longer each time', 1, 1], ['little bites between kisses', 2, 1],
       ['kisses that never quite land where {B} expects', 1, 1], ['deep, slow kisses', 2, 1]],
   };
   const slotKeys = (text) => uniq([...String(text).matchAll(/\[\[(\w+)(?::([A-D]))?\]\]/g)].map((m) => m[0].slice(2, -2)));
   /** Fill a living scene for one casting: returns { key: chosen text, _secs } (empty when the scene has no slots). avoid: texts to skip if possible. */
-  function vary(dare, casting, rules, avoid = []) {
+  function vary(dare, casting, rules, avoid = [], opts = {}) {
     const keys = slotKeys([dare.text, ...(dare.steps || [])].join(' '));
     const v = {};
     const cast = (casting && casting.cast) || {};
@@ -773,7 +774,7 @@
       if (!list) continue;
       const who = cast[role || 'B'];
       const fits = list.filter(([, lvl, clo, x = {}]) => dare.intensity >= lvl && dare.clothing >= clo && (!x.upTo || dare.intensity <= x.upTo) &&
-        (!x.g || (who && who.gender === x.g)) && (!x.swap || (cast.A && cast.B && !couple(cast.A, cast.B))));
+        (!x.g || (who && who.gender === x.g)) && (!x.swap || (cast.A && cast.B && !couple(cast.A, cast.B))) && !(x.watch && opts.noWatch));
       if (!fits.length) continue;
       // prefer options not used for this scene last time, and the ones nearest the scene's own level
       const fresh = fits.filter(([t]) => !avoid.includes(t));
@@ -816,9 +817,22 @@
   }
   const allGenerated = () => (_allGen = _allGen || generateAll());
 
-  /** Every playable (dare, casting) at one level. */
+  /**
+   * A swap someone has to watch: a person in the dare only watches, counts or directs while their
+   * partner is with someone else, or the dare brings in a spouse ({B.spouse}) to do that.
+   * The women together, watched by the men, is not counted as this.
+   */
+  function watchedSwap(d, c, active, rules) {
+    if (!c.cast) return false;
+    const swap = normContacts(d).some((x) => { const a = c.cast[x.a], b = c.cast[x.b]; return a && b && a.gender !== b.gender && rules.spouseOf[a.name] !== b.name; });
+    if (!swap) return false;
+    if (c.people.some((p) => !active.includes(p.name))) return true;
+    return /\{[A-D]\.spouse\}/.test([d.text, ...(d.steps || [])].join(' '));
+  }
+
+  /** Every playable (dare, casting) at one level. o.noWatch leaves out swaps someone has to watch. */
   function levelCandidates(level, o) {
-    const { players, rules, kit, deck = [], source = 'both', clothingMax = [1, 2, 3, 3, 3] } = o;
+    const { players, rules, kit, deck = [], source = 'both', clothingMax = [1, 2, 3, 3, 3], noWatch = false } = o;
     const pool = (source === 'gen' ? [] : deck).concat(source === 'deck' ? [] : allGenerated());
     const out = [];
     for (const d of pool) {
@@ -828,6 +842,7 @@
         const pairs = uniq(cts.map((x) => pairKey(c.cast[x.a].name, c.cast[x.b].name)));
         // "active" = people who actually do something physical; watchers and callers don't use up a turn
         const active = c.cast ? uniq(cts.flatMap((x) => [c.cast[x.a].name, c.cast[x.b].name])) : c.people.map((p) => p.name);
+        if (noWatch && watchedSwap(d, c, active, rules)) continue;
         out.push({
           dare: d, casting: c, kind: kindOf(d, c, rules), level,
           people: c.people.map((p) => p.name), active, pairs,
@@ -1130,7 +1145,7 @@
     castings, kindOf, spouseCheck, recordPlay, undoPlay, emptyStats, nextDare, partyNext, stagePool,
     blocker, kitAllows, render, generate, generateAll, generateNight, esc, defaultDuration,
     dealNight, substitute, levelCandidates, dealReport, addScenes, secsFromText,
-    SLOTS, slotKeys, vary, fillSlots, livingDare, liven,
+    SLOTS, slotKeys, vary, fillSlots, livingDare, liven, watchedSwap,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.DareEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

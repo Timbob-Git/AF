@@ -155,6 +155,8 @@
       <div class="panel">
         <label class="chip" style="border:none;padding:0;font-size:1rem"><input type="checkbox" id="togetherSel" onchange="together=this.checked; store.set('together', together)"> Two dares at once</label>
         <p class="muted" style="margin:6px 0 12px">When a dare only needs two of you, the other two get their own dare at the same time, so nobody sits waiting.</p>
+        <label class="chip" style="border:none;padding:0;font-size:1rem"><input type="checkbox" id="noWatchSel" onchange="noWatch=this.checked; store.set('noWatch', noWatch)"> We'd rather not watch each other swap</label>
+        <p class="muted" style="margin:6px 0 12px">Swaps happen at the same time for both pairs, and when one pair has a dare the other two get one of their own. Dares where a spouse looks on, counts or directs during a swap are left out. The girls together, with the men watching, still happen.</p>
         <label class="chip" style="border:none;padding:0;font-size:1rem"><input type="checkbox" id="choicesSel" onchange="choices=this.checked; store.set('choices', choices)"> Choice cards</label>
         <p class="muted" style="margin:6px 0 12px">About a third of single dares come with an alternative at the same level for the same people, and they pick one.</p>
         <label class="chip" style="border:none;padding:0;font-size:1rem"><input type="checkbox" id="streaksSel" onchange="streaks=this.checked; store.set('streaks', streaks)"> Stay swapped for a few rounds</label>
@@ -340,7 +342,7 @@ document.querySelector('.tabs').addEventListener('click', (e) => {
   document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
   document.querySelectorAll('.tab').forEach((x) => (x.style.display = x.id === t ? 'block' : 'none'));
 });
-function renderSetup() { renderCouples(); renderPlayers(); renderKit(); renderDareList(); $('#sourceSel').value = source; $('#drinkSel').checked = drinkSkip; $('#togetherSel').checked = together; $('#choicesSel').checked = choices; $('#streaksSel').checked = streaks; $('#mirrorsSel').checked = mirrors; $('#roomSel').value = String(roomMinutes); $('#autoTimerSel').checked = autoTimer; }
+function renderSetup() { renderCouples(); renderPlayers(); renderKit(); renderDareList(); $('#sourceSel').value = source; $('#drinkSel').checked = drinkSkip; $('#togetherSel').checked = together; $('#choicesSel').checked = choices; $('#streaksSel').checked = streaks; $('#mirrorsSel').checked = mirrors; $('#noWatchSel').checked = noWatch; $('#roomSel').value = String(roomMinutes); $('#autoTimerSel').checked = autoTimer; }
 $('#sourceSel').addEventListener('change', (e) => { source = e.target.value; save(); });
 
 function renderCouples() {
@@ -524,6 +526,7 @@ let together = store.get('together', true); // play two pair dares at the same t
 let choices = store.get('choices', true);   // some rounds offer a pick between two dares
 let streaks = store.get('streaks', true);   // swapped pairs stay together for a few rounds
 let mirrors = store.get('mirrors', true);   // sometimes both pairs get the same dare, side by side
+let noWatch = store.get('noWatch', true);   // nobody sits watching their partner swap
 let roomMinutes = store.get('roomMinutes', 10);
 let autoTimer = store.get('autoTimer', true); // start each dare's timer by itself
 // Separate-room rounds only happen if BOTH couples have said yes in Setup → Couples.
@@ -575,11 +578,18 @@ const WAIT_TASKS = [
 // when only one person is left over (a spouse is busy directing), they get a watching job
 const SOLO_WAIT = ['watch up close. You\'re up next.', 'top up everyone\'s drinks, then watch up close.', 'sit right beside them and watch every second.'];
 const pick1 = (a) => a[Math.floor(Math.random() * a.length)];
+// the same idea without watching: the two of you do your own thing until the timer goes
+const NOWATCH_TASKS = [
+  { lvl: 0, tags: [], texts: ['top up everyone\'s drinks and choose the next song together.', 'step out for a moment: fresh drinks, and pick what you\'d like to do next.'] },
+  { lvl: 1, tags: ['kissing'], texts: ['kiss slowly, just the two of you, until the timer goes.', 'whisper to each other what you\'d like next, with a kiss after each one.'] },
+  { lvl: 2, tags: ['kissing', 'hands'], texts: ['get close on the sofa: kisses, and hands can wander, but nothing below the waist.', 'kiss and run your hands over each other until the timer goes.'] },
+  { lvl: 3, tags: ['kissing', 'hands'], texts: ['touch each other through your underwear, slowly, until the timer goes.', 'take your time with your hands all over each other until the timer goes.'] },
+];
 function waitingTask(idle, level, R, stage) {
   const [x, y] = idle[0].gender === 'M' || idle[1].gender !== 'M' ? idle : [idle[1], idle[0]];
   const mutual = (x.partners || []).includes(y.name) && (y.partners || []).includes(x.name);
   // a level or two below the main dare, and only what these two are allowed together
-  const allowed = WAIT_TASKS.filter((t) => t.lvl <= Math.max(1, level - 2) && (t.lvl === 0 ||
+  const allowed = (noWatch ? NOWATCH_TASKS : WAIT_TASKS).filter((t) => t.lvl <= Math.max(1, level - 2) && (t.lvl === 0 ||
     (mutual && E.relationOk(x, y, { tags: t.tags }, R) && !t.tags.some((tag) => (x.limits || []).includes(tag) || (y.limits || []).includes(tag)))));
   // only words that fit how dressed the group is: underwear only while in underwear,
   // "over clothes" only while still clothed
@@ -588,7 +598,7 @@ function waitingTask(idle, level, R, stage) {
     const texts = allowed[i].texts.filter(fits);
     if (texts.length) return { names: [x.name, y.name], text: texts[Math.floor(Math.random() * texts.length)], lvl: allowed[i].lvl };
   }
-  return { names: [x.name, y.name], text: WAIT_TASKS[0].texts[0], lvl: 0 };
+  return { names: [x.name, y.name], text: (noWatch ? NOWATCH_TASKS : WAIT_TASKS)[0].texts[0], lvl: 0 };
 }
 /** From round `from` on, swap any dare that needs an earlier clothing stage than the group has reached. */
 function enforceClothing(rounds, from) {
@@ -601,17 +611,50 @@ function enforceClothing(rounds, from) {
     r.cards.forEach((c, i) => {
       if (c.dare.clothing >= target) return;
       const sub = E.substitute(c, night.deal.pools, night.used, { minClothing: target, maxClothing: 3, avoidActs: acts });
-      if (sub) { night.used.add(sub.dare.id); acts.add(sub.act); r.cards[i] = sub; }
+      if (sub) { night.used.add(sub.dare.id); acts.add(sub.act); r.cards[i] = c.bonus ? { ...sub, bonus: true } : sub; }
       else night.clothingMisses = (night.clothingMisses || 0) + 1;
     });
     if (r.alt && r.alt.dare.clothing < state) { r.alt = null; } // a choice that no longer fits is dropped
     state = Math.max(state, roundClothing(r));
   }
 }
+const sameSet = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+const shuffled = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+/** Several dares for the same two people played as one story, part by part. Extra: not a turn. */
+function makeChain(list) {
+  if (!list.length || list.some((x) => !x)) return null;
+  const [first] = list;
+  if (list.length === 1) return { ...first, bonus: true };
+  return { ...first, bonus: true, chain: list.map((x) => x.dare.id),
+    dare: { ...first.dare, steps: list.slice(1).map((x) => x.dare.text), stepSecs: list.slice(1).map((x) => x.dare.duration || 90) } };
+}
+/** A dare for the two people left out of a one-pair round, or null. */
+function companionFor(r, acts, pairable) {
+  const c = r.cards[0];
+  if (r.cards.length !== 1 || !c.casting.cast || c.people.length !== 2 || !['swap', 'spouse'].includes(c.kind)) return null;
+  const idle = players.map((p) => p.name).filter((n) => !c.people.includes(n));
+  if (idle.length !== 2) return null;
+  const parts = c.dare.steps ? c.dare.steps.length + 1 : 1;
+  const pool = (night.deal.pools[c.level] || []).filter((x) => x.kind === c.kind && sameSet(x.people, idle) && sameSet(x.active || x.people, idle) &&
+    x.dare.clothing === c.dare.clothing && (x.dare.steps ? x.dare.steps.length + 1 === parts : pairable(x)));
+  const fresh = (x) => !night.used.has(x.dare.id) && !acts.has(x.act);
+  const ordered = shuffled(pool.filter(fresh)).concat(shuffled(pool.filter((x) => !fresh(x))));
+  if (parts > 1) {
+    const story = ordered.find((x) => x.dare.steps);
+    if (story) return { ...story, bonus: true };
+    // no story of the same length: one dare per part, the same person leading throughout
+    for (const first of ordered.filter((x) => !x.dare.steps)) {
+      const list = [first];
+      for (const x of ordered) if (list.length < parts && !x.dare.steps && x.lead === first.lead && !list.some((y) => y.act === x.act)) list.push(x);
+      if (list.length === parts) return makeChain(list);
+    }
+    return null;
+  }
+  return ordered.length ? { ...ordered[0], bonus: true } : null;
+}
 function buildRounds(cards) {
   const left = cards.slice();
   let rounds = [];
-  const sameSet = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
   // only plain two-person dares: not ones that bring in someone's spouse ("Troy coaches Tim…"),
   // since that spouse would be busy in the other dare; and not follow-on stories, which play on their own
   const pairable = (c) => c.casting.cast && c.people.length === 2 && !c.dare.steps && !/\{[A-D]\.spouse\}|husbands?|wives|the other couple|the men|the women/i.test(c.dare.text);
@@ -685,11 +728,25 @@ function buildRounds(cards) {
   // level with the same people and pairings that fits the current stage. Turns and evenness hold.
   enforceClothing(rounds, 0);
 
+  // Nobody watches a swap: a round where only one pair has a dare (swapped pair or a couple) gets a
+  // dare for the other two as well, played at the same time: the same level and clothing stage,
+  // the same kind (swap with swap, couple with couple), and as many parts if it's a story. It's
+  // extra, so it doesn't count as a turn and the night's evenness is untouched.
+  if (noWatch) {
+    const acts = new Set(rounds.flatMap((r) => r.cards.map((c) => c.act)));
+    for (const r of rounds) {
+      const comp = companionFor(r, acts, pairable);
+      if (comp) { r.cards.push(comp); night.used.add(comp.dare.id); (comp.chain || [comp.dare.id]).forEach(() => acts.add(comp.act)); }
+    }
+  }
+
   // While you wait: in a streak round where only one swapped pair has a dare, the two people left
   // over get a light instruction to do while they watch. It doesn't count as a turn, it's always
   // gentler than the main dare, and it has to pass the same partner and swap-level rules.
-  if (streaks) for (const [ri, r] of rounds.entries()) {
-    if (!r.streak || r.cards.length !== 1) continue;
+  for (const [ri, r] of rounds.entries()) {
+    if (r.cards.length !== 1) continue;
+    // in a streak, or (not watching swaps) whenever a swapped pair or a couple is on its own
+    if (!(streaks && r.streak) && !(noWatch && r.cards[0].people.length === 2 && ['swap', 'spouse'].includes(r.cards[0].kind))) continue;
     const stage = Math.max(clothingBefore(rounds, ri), roundClothing(r)); // how dressed the group is during this round
     const busy = new Set(r.cards[0].people);
     const R = rules();
@@ -726,7 +783,7 @@ function dealCards() {
   hideUndo();
   night = newNight(); night.plan = p; night.phase = 'dealing'; renderGame();
   setTimeout(() => {
-    const d = E.dealNight({ perLevel: p, players, rules: rules(), kit, deck: deck(), source, recent: store.get('history', []) });
+    const d = E.dealNight({ perLevel: p, players, rules: rules(), kit, deck: deck(), source, noWatch, recent: store.get('history', []) });
     night.deal = d; night.used = new Set(d.cards.map((c) => c.dare.id));
     night.sig = settingsSig(); // the settings this night was dealt for
     night.rounds = buildRounds(d.cards);
@@ -751,8 +808,12 @@ function draw() {
   renderGame(true);
 }
 // Follow-on stories: the same dare in steps. "Keep going" moves to the next step.
-const stepText = (c, r) => (r.step > 0 && c.dare.steps ? c.dare.steps[r.step - 1] : c.dare.text);
-const stepsLeft = (r) => r.cards.length === 1 && r.cards[0].dare.steps ? r.cards[0].dare.steps.length - r.step : 0;
+// In a round where both pairs have a story, each pair follows its own, part by part.
+const stepText = (c, r) => (r.step > 0 && c.dare.steps ? c.dare.steps[Math.min(r.step, c.dare.steps.length) - 1] : c.dare.text);
+const stepsLeft = (r) => Math.max(0, ...r.cards.map((c) => (c.dare.steps ? c.dare.steps.length - r.step : 0)));
+// how long this part lasts for one pair: a chained companion keeps each dare's own time
+const partSecs = (c, r) => (c.chain ? (r.step === 0 ? c.dare.duration : c.dare.stepSecs[Math.min(r.step, c.dare.stepSecs.length) - 1])
+  : c.dare.steps ? E.secsFromText(stepText(c, r)) || 90 : c.dare.duration || 60);
 function nextStep() {
   snapshot('Next step');
   const r = curRound(); r.step++; night.note = '';
@@ -770,7 +831,7 @@ function done() {
   snapshot('Dare done');
   for (const c of curRound().cards) {
     // count turns the same way the dealer does: watchers don't use one up
-    E.recordPlay(night.stats, c.dare, { ...c.casting, people: turnPeople(c).map(byName).filter(Boolean) }, c.kind);
+    if (!c.bonus) E.recordPlay(night.stats, c.dare, { ...c.casting, people: turnPeople(c).map(byName).filter(Boolean) }, c.kind);
     // remember recent dares so the next few nights feel fresh
     rememberVariation(c);
     const hist = store.get('history', []).filter((a) => a !== c.act); hist.push(c.act); store.set('history', hist.slice(-120));
@@ -796,7 +857,7 @@ function swapCard(which, prefix) {
     || E.substitute(card, night.deal.pools, night.used, { minClothing: minC, maxClothing: Math.min(3, card.dare.clothing + 1) })
     || nearestFit(r, which, minC); // never lose a turn
   if (sub) {
-    night.used.add(sub.dare.id); r.cards[which] = sub; night.note = prefix + 'Swapped for another dare with the same people.';
+    night.used.add(sub.dare.id); r.cards[which] = card.bonus ? { ...sub, bonus: true } : sub; night.note = prefix + 'Swapped for another dare with the same people.';
     if (sub.dare.clothing > card.dare.clothing) enforceClothing(night.rounds, night.idx + 1); // keep the rest of the night in step
   }
   else { r.cards.splice(which, 1); night.note = prefix + 'No like-for-like swap left, so that one was dropped.'; }
@@ -842,8 +903,8 @@ const SAVE_KEY = 'savedNight';
 const PLAYING = ['dealt', 'names', 'choose', 'dare', 'skip', 'checkin'];
 const settingsSig = () => JSON.stringify({
   p: players.map((p) => [p.name, p.gender, [...(p.partners || [])].sort(), [...(p.limits || [])].sort()]),
-  c: couples.map((c) => [c.members, +c.swap, !!c.rooms]), k: [...kit.props].sort(), pl: [...kit.places].sort(), s: source });
-const cardRef = (c) => c && { id: c.dare.id, level: c.level, cast: c.casting.cast ? Object.fromEntries(Object.entries(c.casting.cast).map(([k, p]) => [k, p.name])) : null, v: c.v || null };
+  c: couples.map((c) => [c.members, +c.swap, !!c.rooms]), k: [...kit.props].sort(), pl: [...kit.places].sort(), s: source, w: noWatch });
+const cardRef = (c) => c && { id: c.dare.id, level: c.level, cast: c.casting.cast ? Object.fromEntries(Object.entries(c.casting.cast).map(([k, p]) => [k, p.name])) : null, v: c.v || null, bonus: !!c.bonus, chain: c.chain || null };
 function saveNight() {
   if (!PLAYING.includes(night.phase) || !night.rounds.length) return;
   const n = night;
@@ -857,13 +918,14 @@ function saveNight() {
 function clearSaved() { try { localStorage.removeItem('af3.' + SAVE_KEY); } catch {} }
 function savedNight() { const s = store.get(SAVE_KEY, null); return s && s.v === 1 && Date.now() - s.savedAt < 18 * 3600e3 && s.rounds && s.idx < s.rounds.length ? s : null; }
 function buildPools(plan) {
-  const o = { players, rules: rules(), kit, deck: deck(), source }, pools = {};
+  const o = { players, rules: rules(), kit, deck: deck(), source, noWatch }, pools = {};
   plan.forEach((n, i) => { if (n > 0) pools[i + 1] = E.levelCandidates(i + 1, o); });
   return pools;
 }
 // a saved dare comes back with the same details it was showing
 function restoreCard(ref, pools) {
-  const c = findCard(ref, pools);
+  let c = ref && ref.chain ? makeChain(ref.chain.map((id) => findCard({ ...ref, id }, pools))) : findCard(ref, pools);
+  if (c && ref.bonus) c = { ...c, bonus: true };
   return c && ref.v ? { ...c, v: ref.v, dare: E.livingDare(c.dare, ref.v) } : c;
 }
 function findCard(ref, pools) {
@@ -919,7 +981,7 @@ function updateRemaining() {
       changed++;
       const sub = E.substitute(c, pools, used, { minClothing: 0, maxClothing: 3 });
       if (sub) used.add(sub.dare.id);
-      return sub;
+      return sub && c.bonus ? { ...sub, bonus: true } : sub;
     }).filter(Boolean);
     if (r.alt && !stillOk(r.alt)) r.alt = null;
   }
@@ -929,7 +991,7 @@ function updateRemaining() {
   const laterPlan = night.plan.map((n, i) => (i + 1 > curLevel ? n : 0));
   if (laterPlan.some((n) => n > 0)) {
     const tonight = night.rounds.flatMap((r) => r.cards.map((c) => c.act));
-    const d = E.dealNight({ perLevel: laterPlan, players, rules: R, kit, deck: deck(), source, recent: [...store.get('history', []), ...tonight] });
+    const d = E.dealNight({ perLevel: laterPlan, players, rules: R, kit, deck: deck(), source, noWatch, recent: [...store.get('history', []), ...tonight] });
     Object.assign(night.deal.pools, d.pools);
     d.cards.forEach((c) => night.used.add(c.dare.id));
     later = buildRounds(d.cards);
@@ -968,7 +1030,7 @@ let undoSnap = null, undoTimer = null;
 function liveCard(c, like) {
   if (!c || c.v) return c;
   const v = like && like.dare.id === c.dare.id && like.v ? like.v
-    : E.vary(c.dare, c.casting, rules(), (store.get('variations', {})[c.act] || []));
+    : E.vary(c.dare, c.casting, rules(), (store.get('variations', {})[c.act] || []), { noWatch });
   return { ...c, v, dare: E.livingDare(c.dare, v) };
 }
 function livenRounds() {
@@ -1125,7 +1187,7 @@ function renderGame(animate) {
     const rep = night.deal.report;
     turn.textContent = 'Cards dealt';
     const both = night.rounds.filter((r) => r.cards.length > 1).length, alts = night.rounds.filter((r) => r.alt).length;
-    const stories = night.rounds.filter((r) => r.cards.length === 1 && r.cards[0].dare.steps).length, mirrorsN = night.rounds.filter(isMirror).length;
+    const stories = night.rounds.filter((r) => r.cards.some((c) => c.dare.steps && !c.chain)).length, mirrorsN = night.rounds.filter(isMirror).length;
     const streakN = night.rounds.filter((r) => r.streak && r.streak.i === 0 && r.streak.n > 1).length, roomsR = night.rounds.find((r) => r.rooms);
     text.innerHTML = `<b style="font-size:2.4rem;color:var(--pink)">${rep.total}</b> dares for tonight<div class="muted" style="font-size:1rem">about ${roundsMinutes(night.rounds)} min · ${night.rounds.length} rounds${both ? ` · ${both} played two at once` : ''}${alts ? ` · ${alts} choice${alts > 1 ? 's' : ''}` : ''}${stories ? ` · ${stories} stor${stories > 1 ? 'ies' : 'y'}` : ''}${mirrorsN ? ` · ${mirrorsN} side by side` : ''}${streakN ? ` · swapped streak${streakN > 1 ? 's' : ''}` : ''}${roomsR ? ` · private rooms at level ${roundLevel(roomsR)}` : ''}</div><div class="muted" style="margin-top:10px;font-size:.95rem">${Object.entries(rep.kinds).map(([k, v]) => `${E.KINDS[k] || k} ${v}`).join(' · ')}</div>`;
     text.style.fontSize = '1.6rem';
@@ -1172,7 +1234,7 @@ function renderGame(animate) {
     } else if (isMirror(r)) {
       html = dareBlock(cs[0], R) + `<div style="font-size:.75em;margin-top:.6em">Side by side, ${pairNames(cs[1])} do exactly the same.<div class="muted" style="font-size:.8em">First pair to stop loses.</div></div>`;
     } else {
-      html = cs.length > 1 ? cs.map((c) => dareBlock(c, R)).join(SAME_TIME) : dareBlock(cs[0], R, null, r);
+      html = cs.length > 1 ? cs.map((c) => dareBlock(c, R, null, r)).join(SAME_TIME) : dareBlock(cs[0], R, null, r);
       if (r.wait && cs.length === 1) html += waitBlock(r);
     }
     if (isTall() || r.rooms) { turn.textContent = ''; text.innerHTML = html; text.style.fontSize = '1.15rem'; }
@@ -1236,7 +1298,7 @@ function resetTimer() {
   const r = curRound();
   if (!r) tSec = 60;
   else if (r.rooms) tSec = r.rooms * 60;
-  else if (r.cards.length === 1 && r.cards[0].dare.steps) tSec = E.secsFromText(stepText(r.cards[0], r)) || 90; // each story step: its own time, or 90 seconds
+  else if (r.cards.some((c) => c.dare.steps)) tSec = Math.max(...r.cards.map((c) => partSecs(c, r))); // each story step: its own time, or 90 seconds
   else tSec = Math.max(...r.cards.map((c) => c.dare.duration || 60));
   renderTimer();
   if (autoTimer && r && !r.rooms) autoT = setTimeout(() => { if (night.phase === 'dare' && !tInt && tSec > 0) toggleTimer(); }, 2200);
