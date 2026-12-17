@@ -323,7 +323,12 @@ async function loadRepoDeck() {
 function show(id) { document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === id)); window.scrollTo(0, 0); }
 function goStart() { stopTimer(); renderStart(); show('startScreen'); }
 function goSetup() { renderSetup(); show('setupScreen'); }
-function goGame() { show('gameScreen'); renderGame(); }
+function goGame() {
+  show('gameScreen');
+  // back from Setup mid-game with different settings: update the rest of the night to fit
+  if (PLAYING.includes(night.phase) && night.sig && settingsSig() !== night.sig) { stopTimer(); updateRemaining(); }
+  renderGame();
+}
 function renderStart() {
   $('#startCouples').innerHTML = couples.map((c) => c.members.map((n) => (byName(n) ? nameHtml(byName(n)) : E.esc(n))).join(' &amp; ')).join(' · ');
 }
@@ -722,6 +727,7 @@ function dealCards() {
   setTimeout(() => {
     const d = E.dealNight({ perLevel: p, players, rules: rules(), kit, deck: deck(), source, recent: store.get('history', []) });
     night.deal = d; night.used = new Set(d.cards.map((c) => c.dare.id));
+    night.sig = settingsSig(); // the settings this night was dealt for
     night.rounds = buildRounds(d.cards);
     night.phase = 'dealt'; renderGame();
   }, 40);
@@ -785,7 +791,8 @@ function swapCard(which, prefix) {
   const minC = Math.max(clothingBefore(night.rounds, night.idx), ...others, 0);
   // if nothing fits at this dare's own stage, allow one stage further rather than losing the turn
   const sub = E.substitute(card, night.deal.pools, night.used, { minClothing: minC })
-    || E.substitute(card, night.deal.pools, night.used, { minClothing: minC, maxClothing: Math.min(3, card.dare.clothing + 1) });
+    || E.substitute(card, night.deal.pools, night.used, { minClothing: minC, maxClothing: Math.min(3, card.dare.clothing + 1) })
+    || nearestFit(r, which, minC); // never lose a turn
   if (sub) {
     night.used.add(sub.dare.id); r.cards[which] = sub; night.note = prefix + 'Swapped for another dare with the same people.';
     if (sub.dare.clothing > card.dare.clothing) enforceClothing(night.rounds, night.idx + 1); // keep the rest of the night in step
@@ -807,7 +814,7 @@ function carryOn() { night.sinceCheck = 0; night.skipCheck = true; draw(); }
 // Back to the start screen for a fresh deal. Your names, swap levels and kit are kept.
 function restartGame() {
   if (['names', 'choose', 'dare', 'skip', 'checkin', 'dealt'].includes(night.phase) && !confirm('Restart? This ends the current game and goes back to the start screen for a new deal.')) return;
-  stopTimer(); resume(); hideUndo();
+  stopTimer(); resume(); hideUndo(); clearSaved();
   night = newNight();
   renderGame();
   window.scrollTo(0, 0);
@@ -824,7 +831,128 @@ function skipLevel() {
   while (night.idx < night.rounds.length && roundLevel(night.rounds[night.idx]) <= lvl) night.idx++;
   night.sinceCheck = 0; night.skipCheck = true; draw();
 }
-function endNight() { stopTimer(); night.phase = 'end'; renderGame(true); try { wakeLock && wakeLock.release(); } catch {} }
+function endNight() { stopTimer(); night.phase = 'end'; clearSaved(); renderGame(true); try { wakeLock && wakeLock.release(); } catch {} }
+
+// ===== 1. Keep the night safe: saved after every step, offered back when the app reopens =====
+// The deal's big candidate lists aren't stored (too large for the phone); they're rebuilt from your
+// settings on reopening, and each saved dare is matched back by its id and who it was cast with.
+const SAVE_KEY = 'savedNight';
+const PLAYING = ['dealt', 'names', 'choose', 'dare', 'skip', 'checkin'];
+const settingsSig = () => JSON.stringify({
+  p: players.map((p) => [p.name, p.gender, [...(p.partners || [])].sort(), [...(p.limits || [])].sort()]),
+  c: couples.map((c) => [c.members, +c.swap, !!c.rooms]), k: [...kit.props].sort(), pl: [...kit.places].sort(), s: source });
+const cardRef = (c) => c && { id: c.dare.id, level: c.level, cast: c.casting.cast ? Object.fromEntries(Object.entries(c.casting.cast).map(([k, p]) => [k, p.name])) : null };
+function saveNight() {
+  if (!PLAYING.includes(night.phase) || !night.rounds.length) return;
+  const n = night;
+  store.set(SAVE_KEY, {
+    v: 1, savedAt: Date.now(), sig: n.sig, plan: n.plan, idx: n.idx, phase: n.phase, nextLevel: n.nextLevel,
+    sinceCheck: n.sinceCheck, used: [...n.used], stats: n.stats, drinks: n.drinks, picks: n.picks,
+    report: n.deal && n.deal.report, shortfalls: (n.deal && n.deal.shortfalls) || [],
+    rounds: n.rounds.map((r) => ({ cards: r.cards.map(cardRef), alt: cardRef(r.alt), step: r.step || 0, streak: r.streak || null, rooms: r.rooms || 0, mirror: !!r.mirror, wait: r.wait || null, chooser: r.chooser || null })),
+  });
+}
+function clearSaved() { try { localStorage.removeItem('af3.' + SAVE_KEY); } catch {} }
+function savedNight() { const s = store.get(SAVE_KEY, null); return s && s.v === 1 && Date.now() - s.savedAt < 18 * 3600e3 && s.rounds && s.idx < s.rounds.length ? s : null; }
+function buildPools(plan) {
+  const o = { players, rules: rules(), kit, deck: deck(), source }, pools = {};
+  plan.forEach((n, i) => { if (n > 0) pools[i + 1] = E.levelCandidates(i + 1, o); });
+  return pools;
+}
+function findCard(ref, pools) {
+  if (!ref) return null;
+  return (pools[ref.level] || []).find((c) => c.dare.id === ref.id &&
+    (ref.cast ? c.casting.cast && Object.entries(ref.cast).every(([k, n]) => c.casting.cast[k] && c.casting.cast[k].name === n) : !c.casting.cast)) || null;
+}
+function continueNight() {
+  const s = savedNight(); if (!s) return renderGame();
+  const pools = buildPools(s.plan);
+  let lost = 0;
+  const rounds = s.rounds.map((r) => {
+    const cards = r.cards.map((x) => findCard(x, pools));
+    lost += cards.filter((x) => !x).length;
+    return { ...r, cards: cards.filter(Boolean), alt: findCard(r.alt, pools) };
+  });
+  const idx = Math.min(s.idx, rounds.length);
+  night = newNight();
+  Object.assign(night, { plan: s.plan, rounds, idx, used: new Set(s.used), stats: s.stats, drinks: s.drinks || {}, picks: s.picks || {},
+    sinceCheck: s.sinceCheck || 0, sig: s.sig, nextLevel: s.nextLevel, deal: { pools, report: s.report, shortfalls: s.shortfalls } });
+  night.rounds = night.rounds.filter((r, i) => r.cards.length || i < idx);
+  keepAwake();
+  if (night.idx >= night.rounds.length) return endNight();
+  // pick up at the start of the current dare (or the check-in), with a fresh timer
+  const r = curRound();
+  night.phase = s.phase === 'dealt' ? 'dealt' : s.phase === 'checkin' ? 'checkin' : r.step > 0 ? 'dare' : 'names';
+  night.skipCheck = s.phase !== 'checkin';
+  night.note = lost ? `Picked up where you left off. ${lost} dare${lost > 1 ? 's' : ''} no longer fit${lost > 1 ? '' : 's'} your settings.` : 'Picked up where you left off.';
+  if (settingsSig() !== night.sig) updateRemaining(); // settings changed since the save
+  if (night.phase === 'dare') resetTimer();
+  renderGame(true);
+}
+function startFresh() { clearSaved(); night = newNight(); renderGame(); }
+
+// ===== 2. Settings changed mid-game: update only what's left =====
+// Dares already played stay as they were. In the current level, any dare that no longer fits is
+// swapped for one with the same people; every later level is dealt again with the new settings,
+// with the same number of turns each as planned.
+function updateRemaining() {
+  if (!night.deal || !night.rounds.length) return;
+  if (night.phase === 'dealt') { dealCards(); return; }
+  const R = rules(), idx = night.idx, played = night.rounds.slice(0, idx);
+  const curLevel = night.rounds[idx] ? roundLevel(night.rounds[idx]) : 6;
+  const pools = buildPools(night.plan);
+  const used = new Set(night.used);
+  const sameCast = (x, c) => (c.casting.cast ? x.cast && Object.keys(c.casting.cast).every((k) => x.cast[k] && x.cast[k].name === c.casting.cast[k].name) : !x.cast);
+  const stillOk = (c) => E.kitAllows(c.dare, kit) && E.castings(c.dare, players, null, R).some((x) => sameCast(x, c));
+  let changed = 0;
+  const current = night.rounds.slice(idx).filter((r) => roundLevel(r) === curLevel);
+  for (const r of current) {
+    r.cards = r.cards.map((c) => {
+      if (stillOk(c)) return c;
+      changed++;
+      const sub = E.substitute(c, pools, used, { minClothing: 0, maxClothing: 3 });
+      if (sub) used.add(sub.dare.id);
+      return sub;
+    }).filter(Boolean);
+    if (r.alt && !stillOk(r.alt)) r.alt = null;
+  }
+  night.used = used;
+  night.deal.pools = pools;
+  let later = [];
+  const laterPlan = night.plan.map((n, i) => (i + 1 > curLevel ? n : 0));
+  if (laterPlan.some((n) => n > 0)) {
+    const tonight = night.rounds.flatMap((r) => r.cards.map((c) => c.act));
+    const d = E.dealNight({ perLevel: laterPlan, players, rules: R, kit, deck: deck(), source, recent: [...store.get('history', []), ...tonight] });
+    Object.assign(night.deal.pools, d.pools);
+    d.cards.forEach((c) => night.used.add(c.dare.id));
+    later = buildRounds(d.cards);
+    changed += later.length;
+    night.deal.shortfalls = d.shortfalls;
+  }
+  night.rounds = played.concat(current.filter((r) => r.cards.length), later);
+  enforceClothing(night.rounds, idx);
+  night.sig = settingsSig();
+  if (night.phase === 'dare' && !curRound()) night.phase = 'names';
+  night.note = changed ? 'Settings changed: the rest of tonight has been updated to fit.' : night.note;
+}
+
+// ===== 3. Skips never lose a turn =====
+// When no like-for-like replacement is left, take the nearest fit: same level, the same people
+// taking a turn, no earlier clothing stage. As a last resort a dare already used tonight.
+function nearestFit(r, which, minC) {
+  const card = r.cards[which];
+  const pool = night.deal.pools[card.level] || [];
+  const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+  const turns = (c) => c.active || c.people;
+  const otherPeople = r.cards.filter((_, i) => i !== which).flatMap((c) => c.people);
+  const ok = (c, allowUsed) => c.dare.id !== card.dare.id && (allowUsed || !night.used.has(c.dare.id)) && c.dare.clothing >= minC &&
+    same(turns(c), turns(card)) && !c.people.some((n) => otherPeople.includes(n)) && (r.cards.length === 1 || c.dare.clothing === Math.max(minC, ...r.cards.filter((_, i) => i !== which).map((x) => x.dare.clothing)));
+  const fresh = pool.filter((c) => ok(c, false)), any = fresh.length ? fresh : pool.filter((c) => ok(c, true));
+  if (!any.length) return null;
+  const lo = Math.min(...any.map((c) => c.dare.clothing));
+  const best = any.filter((c) => c.dare.clothing === lo);
+  return best[Math.floor(Math.random() * best.length)];
+}
 
 // ---- undo: a few seconds to take back Done, a skip or a drink ----
 let undoSnap = null, undoTimer = null;
@@ -972,7 +1100,7 @@ function renderGame(animate) {
     const streakN = night.rounds.filter((r) => r.streak && r.streak.i === 0 && r.streak.n > 1).length, roomsR = night.rounds.find((r) => r.rooms);
     text.innerHTML = `<b style="font-size:2.4rem;color:var(--pink)">${rep.total}</b> dares for tonight<div class="muted" style="font-size:1rem">about ${roundsMinutes(night.rounds)} min · ${night.rounds.length} rounds${both ? ` · ${both} played two at once` : ''}${alts ? ` · ${alts} choice${alts > 1 ? 's' : ''}` : ''}${stories ? ` · ${stories} stor${stories > 1 ? 'ies' : 'y'}` : ''}${mirrorsN ? ` · ${mirrorsN} side by side` : ''}${streakN ? ` · swapped streak${streakN > 1 ? 's' : ''}` : ''}${roomsR ? ` · private rooms at level ${roundLevel(roomsR)}` : ''}</div><div class="muted" style="margin-top:10px;font-size:.95rem">${Object.entries(rep.kinds).map(([k, v]) => `${E.KINDS[k] || k} ${v}`).join(' · ')}</div>`;
     text.style.fontSize = '1.6rem';
-    a = `<button class="btn-go big" onclick="startNight()">START THE NIGHT</button><button class="btn-secondary" onclick="dealCards()">RE-DEAL</button><button class="btn-cyan" onclick="night = newNight(); renderGame()">CHANGE PLAN</button>`;
+    a = `<button class="btn-go big" onclick="startNight()">START THE NIGHT</button><button class="btn-secondary" onclick="dealCards()">RE-DEAL</button><button class="btn-cyan" onclick="clearSaved(); night = newNight(); renderGame()">CHANGE PLAN</button>`;
     const cell = (v, want) => `<td style="text-align:center;padding:4px 6px;${want !== undefined && v !== want ? 'color:var(--warn);font-weight:700' : ''}">${v}</td>`;
     panels = `<div class="panel"><label class="h" style="margin-top:0;color:var(--pink)">Turns each</label>
       <table style="width:100%;border-collapse:collapse;font-size:.9rem"><tr><td></td>${[1, 2, 3, 4, 5].map((l) => `<td class="muted" style="text-align:center">L${l}</td>`).join('')}<td class="muted" style="text-align:center">All</td></tr>
@@ -1052,7 +1180,17 @@ function renderGame(animate) {
     a = `<button class="btn-cyan" onclick="showStats()">STATS</button><button onclick="night = newNight(); renderGame()">NEW NIGHT</button>`;
   }
   acts.innerHTML = a;
+  // a saved night is offered first, right at the top of the start screen
+  const saved = night.phase === 'start' && savedNight();
+  if (saved) {
+    const r = saved.rounds[saved.idx], when = new Date(saved.savedAt);
+    panels = `<div class="panel" style="border-color:var(--green)"><label class="h" style="margin-top:0;color:var(--green)">Continue tonight's game?</label>
+      <p class="muted">Level ${r && r.cards[0] ? r.cards[0].level : ''} · round ${saved.idx + 1} of ${saved.rounds.length} · saved ${when.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. Everything so far is kept: turns, drinks and who's done what.</p>
+      <div class="button-row" style="margin-top:12px"><button class="btn-go big" style="width:100%" onclick="continueNight()">CONTINUE</button>
+      <button class="btn-secondary small" onclick="if (confirm('Start a new game? Tonight\\'s saved game will be cleared.')) startFresh()">Start fresh instead</button></div></div>` + panels;
+  }
   $('#startPanels').innerHTML = panels;
+  if (night.phase === 'end') clearSaved(); else saveNight(); // keep the night safe after every change
   $('#card').classList.toggle('compact', night.phase === 'start');
   $('#card').classList.toggle('tall', !!isTall());
   if (!['dare', 'names', 'start', 'choose'].includes(night.phase)) fitText();
