@@ -563,7 +563,10 @@ async function keepAwake() { try { wakeLock = await navigator.wakeLock.request('
 
 function setPlan(level, delta) {
   if (!quick.custom) { plan = activePlan().slice(); quick.custom = true; store.set('quick', quick); }
-  plan[level] = Math.max(0, Math.min(8, plan[level] + delta)); store.set('plan', plan); renderGame();
+  // up to 20 turns each per level (the dealer fills that much even at level 5). A tap only ever moves
+  // by one: a number already above the cap can come down one at a time, but never jumps down.
+  const MAX_PER_LEVEL = 20, now = plan[level], next = now + delta;
+  plan[level] = Math.max(0, delta > 0 ? Math.min(Math.max(MAX_PER_LEVEL, now), next) : next); store.set('plan', plan); renderGame();
 }
 /**
  * Turn the dealt cards into rounds.
