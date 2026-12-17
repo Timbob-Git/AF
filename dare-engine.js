@@ -817,6 +817,25 @@
   }
   const allGenerated = () => (_allGen = _allGen || generateAll());
 
+  // ---------- look-alikes ----------
+  // Dares that are near enough the same to feel like a repeat. Each group counts as one dare when
+  // avoiding repeats: playing or skipping one keeps the others out too, and a night gets at most one.
+  const FAMILIES = [
+    ['d94', 'coldhot', 'p4-coldwarm'],                       // something cold in the mouth, then oral
+    ['d11', 'd12', 'd13'], ['d29', 'd30'], ['d31', 'd32'], ['d33', 'd34'], ['d35', 'd36'], ['d53', 'd54'], ['d75', 'd87'],
+    ['d108', 'cuffed'], ['d90', 'd121'],
+    ['dialup', 't2-wandwarm', 'fullbuzz'],                   // a toy over underwear, turned up a notch at a time
+    ['plusone', 't5-pluswand'],
+    ['a-handinhand', 'g4-handsacross', 'p4a-squeeze'],        // side by side, the women holding hands
+    ['ffm-ridesit', 'g3f-twoseats', 'ffm-faceandmouth'],
+    ['ffm-passiton', 'g3f-relay'], ['ffm-unwrap', 'p2m-unwrap'], ['mmf-inside', 'ffm-inside'], ['mmf-attention', 'mmf-doubletease'],
+    ['onepiece', 'p2-threeitems'], ['watchyourself', 'sw3-mirror'], ['showme', 'p3g-guide'],
+  ];
+  const FAMILY = {};
+  FAMILIES.forEach((g) => g.forEach((a) => (FAMILY[a] = 'fam:' + g[0])));
+  /** The look-alike group a dare belongs to (or its own id). */
+  const familyOf = (act) => FAMILY[act] || act;
+
   /**
    * A swap someone has to watch: a person in the dare only watches, counts or directs while their
    * partner is with someone else, or the dare brings in a spouse ({B.spouse}) to do that.
@@ -847,7 +866,7 @@
           dare: d, casting: c, kind: kindOf(d, c, rules), level,
           people: c.people.map((p) => p.name), active, pairs,
           lead: c.cast ? c.cast[Object.keys(d.roles)[0]].name : null,
-          act: d.act || d.id,
+          act: d.act || d.id, family: familyOf(d.act || d.id),
         });
       }
     }
@@ -865,7 +884,9 @@
    */
   function dealNight(o) {
     const { perLevel, players } = o;
-    const recent = new Set(o.recent || []); // act ids played on recent nights
+    // played or skipped on recent nights (a look-alike counts too); "rested" = skipped twice, kept out for a while
+    const recent = new Set((o.recent || []).map(familyOf));
+    const rested = new Set((o.rested || []).map(familyOf));
     const names = players.map((p) => p.name);
     const cum = { pairs: {}, leads: {}, acts: {}, kinds: {} };
     const pools = {};
@@ -893,7 +914,7 @@
         c.active.forEach((n) => (st.plays[n] = (st.plays[n] || 0) + s));
         c.pairs.forEach((k) => (st.pairs[k] = (st.pairs[k] || 0) + s));
         if (c.lead) st.leads[c.lead] = (st.leads[c.lead] || 0) + s;
-        st.acts[c.act] = (st.acts[c.act] || 0) + s;
+        st.acts[c.family] = (st.acts[c.family] || 0) + s;
         st.kinds[c.kind] = (st.kinds[c.kind] || 0) + s;
         if (s > 0) { st.ids.add(c.dare.id); st.chosen.push(c); } else { st.ids.delete(c.dare.id); st.chosen.splice(st.chosen.indexOf(c), 1); }
       };
@@ -916,7 +937,8 @@
         // avoid what you've played on recent nights; lean towards the written scenes over the old deck
         for (const ch of st.chosen) {
           c += ch.active.length <= 2 ? 0 : ch.active.length === 3 ? 3 : 8;
-          if (recent.has(ch.act)) c += 4;
+          if (recent.has(ch.family)) c += 4;
+          if (rested.has(ch.family)) c += 60; // only if nothing else can keep the night even
           if (ch.dare.steps) c -= 0.8; // follow-on stories build momentum: deal a few each night
           if (ch.dare.source !== 'generated') c += 1;
         }
@@ -971,7 +993,9 @@
       Object.assign(cum, { pairs: st.pairs, leads: st.leads, acts: st.acts, kinds: st.kinds });
       dealt.push(...st.chosen);
     }
-    polishPairs(dealt, pools, players);
+    // the polish only swaps in dares that are not resting (skipped twice lately)
+    const fresh = Object.fromEntries(Object.entries(pools).map(([l, p]) => [l, rested.size ? p.filter((c) => !rested.has(c.family)) : p]));
+    polishPairs(dealt, fresh, players);
     balanceGiving(dealt, pools, players);
     dealt.sort((a, b) => a.level - b.level || a.dare.clothing - b.dare.clothing);
     return { cards: reorder(dealt), pools, report: dealReport(dealt, players), shortfalls };
@@ -998,7 +1022,7 @@
       }
       return s;
     };
-    const used = new Set(dealt.map((c) => c.dare.id)), acts = new Set(dealt.map((c) => c.act));
+    const used = new Set(dealt.map((c) => c.dare.id)), acts = new Set(dealt.map((c) => c.family));
     // index each level's pool by exactly who takes a turn, so replacements keep everyone's counts
     const key = (names) => names.slice().sort().join('+');
     const index = {};
@@ -1006,11 +1030,11 @@
       index[lvl] = {};
       for (const c of list) (index[lvl][key(c.active)] = index[lvl][key(c.active)] || []).push(c);
     }
-    const free = (c) => !used.has(c.dare.id) && !acts.has(c.act);
+    const free = (c) => !used.has(c.dare.id) && !acts.has(c.family);
     const shift = (cards, d) => cards.forEach((c) => c.pairs.forEach((k) => (count[k] = (count[k] || 0) + d)));
     const swapIn = (olds, news) => {
-      olds.forEach((o) => { used.delete(o.dare.id); acts.delete(o.act); });
-      news.forEach((n, i) => { used.add(n.dare.id); acts.add(n.act); dealt[dealt.indexOf(olds[i])] = n; });
+      olds.forEach((o) => { used.delete(o.dare.id); acts.delete(o.family); });
+      news.forEach((n, i) => { used.add(n.dare.id); acts.add(n.family); dealt[dealt.indexOf(olds[i])] = n; });
     };
     for (let it = 0; it < 600; it++) {
       const before = spread();
@@ -1036,7 +1060,7 @@
         if (!ok) continue;
         const rest = Object.entries(R).flatMap(([n, v]) => Array(v).fill(n));
         if (rest.some((n, i) => rest.indexOf(n) !== i)) continue; // nobody twice in one card
-        const ny = pick((index[lvl][key(rest)] || []).filter((c) => free(c) && c.act !== nx.act && c !== nx));
+        const ny = pick((index[lvl][key(rest)] || []).filter((c) => free(c) && c.family !== nx.family && c !== nx));
         if (!ny) continue;
         shift([x, y], -1); shift([nx, ny], 1);
         if (spread() < before - 1e-9) { swapIn([x, y], [nx, ny]); break; }
@@ -1118,7 +1142,7 @@
    */
   function substitute(card, pools, usedIds, opts = {}) {
     const min = opts.minClothing || 0, max = opts.maxClothing || card.dare.clothing, avoid = opts.avoidActs || new Set();
-    const pool = (pools[card.level] || []).filter((c) => !usedIds.has(c.dare.id) && !avoid.has(c.act) && c.dare.clothing <= max && c.dare.clothing >= min);
+    const pool = (pools[card.level] || []).filter((c) => !usedIds.has(c.dare.id) && !avoid.has(c.act) && !avoid.has(c.family || c.act) && c.dare.clothing <= max && c.dare.clothing >= min);
     const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
     // same clothing stage as the card if possible; otherwise the lowest stage that fits
     const lowest = (all) => {
@@ -1145,7 +1169,7 @@
     castings, kindOf, spouseCheck, recordPlay, undoPlay, emptyStats, nextDare, partyNext, stagePool,
     blocker, kitAllows, render, generate, generateAll, generateNight, esc, defaultDuration,
     dealNight, substitute, levelCandidates, dealReport, addScenes, secsFromText,
-    SLOTS, slotKeys, vary, fillSlots, livingDare, liven, watchedSwap,
+    SLOTS, slotKeys, vary, fillSlots, livingDare, liven, watchedSwap, FAMILIES, familyOf,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.DareEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

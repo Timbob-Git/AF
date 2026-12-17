@@ -603,7 +603,7 @@ function waitingTask(idle, level, R, stage) {
 /** From round `from` on, swap any dare that needs an earlier clothing stage than the group has reached. */
 function enforceClothing(rounds, from) {
   let state = clothingBefore(rounds, from);
-  const acts = new Set(rounds.flatMap((r) => r.cards.map((c) => c.act)));
+  const acts = new Set(rounds.flatMap((r) => r.cards.flatMap((c) => [c.act, c.family])));
   for (let k = from; k < rounds.length; k++) {
     const r = rounds[k];
     // in a two-at-once round, both dares must be at the same stage as each other, too
@@ -637,7 +637,7 @@ function companionFor(r, acts, pairable) {
   const parts = c.dare.steps ? c.dare.steps.length + 1 : 1;
   const pool = (night.deal.pools[c.level] || []).filter((x) => x.kind === c.kind && sameSet(x.people, idle) && sameSet(x.active || x.people, idle) &&
     x.dare.clothing === c.dare.clothing && (x.dare.steps ? x.dare.steps.length + 1 === parts : pairable(x)));
-  const fresh = (x) => !night.used.has(x.dare.id) && !acts.has(x.act);
+  const fresh = (x) => !night.used.has(x.dare.id) && !acts.has(x.act) && !acts.has(x.family);
   const ordered = shuffled(pool.filter(fresh)).concat(shuffled(pool.filter((x) => !fresh(x))));
   if (parts > 1) {
     const story = ordered.find((x) => x.dare.steps);
@@ -733,10 +733,10 @@ function buildRounds(cards) {
   // the same kind (swap with swap, couple with couple), and as many parts if it's a story. It's
   // extra, so it doesn't count as a turn and the night's evenness is untouched.
   if (noWatch) {
-    const acts = new Set(rounds.flatMap((r) => r.cards.map((c) => c.act)));
+    const acts = new Set(rounds.flatMap((r) => r.cards.flatMap((c) => [c.act, c.family])));
     for (const r of rounds) {
       const comp = companionFor(r, acts, pairable);
-      if (comp) { r.cards.push(comp); night.used.add(comp.dare.id); (comp.chain || [comp.dare.id]).forEach(() => acts.add(comp.act)); }
+      if (comp) { r.cards.push(comp); night.used.add(comp.dare.id); acts.add(comp.act); acts.add(comp.family); }
     }
   }
 
@@ -772,7 +772,7 @@ function buildRounds(cards) {
   if (choices) for (const [i, r] of rounds.entries()) {
     if (r.cards.length !== 1 || !r.cards[0].casting.cast || r.cards[0].dare.steps || Math.random() > 0.35) continue;
     // the alternative must suit the group's clothing stage at that point too
-    const alt = E.substitute(r.cards[0], night.deal.pools, night.used, { minClothing: clothingBefore(rounds, i) });
+    const alt = E.substitute(r.cards[0], night.deal.pools, night.used, { minClothing: clothingBefore(rounds, i), avoidActs: new Set(rounds.flatMap((x) => x.cards.map((c) => c.family))) });
     if (alt && !alt.dare.steps) { r.alt = alt; night.used.add(alt.dare.id); }
   }
   return rounds;
@@ -783,14 +783,14 @@ function dealCards() {
   hideUndo();
   night = newNight(); night.plan = p; night.phase = 'dealing'; renderGame();
   setTimeout(() => {
-    const d = E.dealNight({ perLevel: p, players, rules: rules(), kit, deck: deck(), source, noWatch, recent: store.get('history', []) });
+    const d = E.dealNight({ perLevel: p, players, rules: rules(), kit, deck: deck(), source, noWatch, recent: store.get('history', []), rested: restedNow() });
     night.deal = d; night.used = new Set(d.cards.map((c) => c.dare.id));
     night.sig = settingsSig(); // the settings this night was dealt for
     night.rounds = buildRounds(d.cards);
     night.phase = 'dealt'; renderGame();
   }, 40);
 }
-function startNight() { night.idx = 0; night.skipCheck = true; keepAwake(); draw(); }
+function startNight() { store.set('nightNo', store.get('nightNo', 0) + 1); night.idx = 0; night.skipCheck = true; keepAwake(); draw(); }
 function draw() {
   if (night.idx >= night.rounds.length) return endNight();
   const r = curRound(), prev = night.rounds[night.idx - 1];
@@ -842,7 +842,28 @@ function done() {
 // Passing swaps that dare for another at the same level with the same people (and the same
 // pairings where possible), so the night stays balanced. In a two-at-once round only that
 // pair's dare changes. `which` is the card's position in the round.
-function pass(which = 0, prefix = '') { snapshot('Skipped'); swapCard(which, prefix); }
+function pass(which = 0, prefix = '') { snapshot('Skipped'); rememberSkip(curRound().cards[which]); swapCard(which, prefix); }
+// A skipped dare is remembered like a played one, so it doesn't come straight back next game.
+// Skipped twice (it, or a look-alike) and it is rested for the next REST_NIGHTS games.
+const REST_NIGHTS = 6;
+function rememberSkip(c) {
+  if (!c) return;
+  const fam = c.family || E.familyOf(c.act);
+  const hist = store.get('history', []).filter((a) => a !== c.act); hist.push(c.act); store.set('history', hist.slice(-120));
+  // two skips count only if they're within ten games of each other
+  const now = store.get('nightNo', 0), skips = store.get('skips', {});
+  const prev = skips[fam] && now - skips[fam].at <= 10 ? skips[fam].n : 0;
+  skips[fam] = { n: prev + 1, at: now };
+  if (skips[fam].n >= 2) { const rest = store.get('rested', {}); rest[fam] = now + REST_NIGHTS; store.set('rested', rest); delete skips[fam]; }
+  store.set('skips', skips);
+}
+/** Look-alike groups resting right now (skipped twice in recent games). */
+function restedNow() {
+  const n = store.get('nightNo', 0), rest = store.get('rested', {});
+  const live = Object.fromEntries(Object.entries(rest).filter(([, until]) => until >= n));
+  if (Object.keys(live).length !== Object.keys(rest).length) store.set('rested', live);
+  return Object.keys(live);
+}
 function swapCard(which, prefix) {
   stopTimer();
   const r = curRound(), card = r.cards[which];
@@ -853,8 +874,10 @@ function swapCard(which, prefix) {
   const others = r.cards.filter((_, i) => i !== which).map((c) => c.dare.clothing);
   const minC = Math.max(clothingBefore(night.rounds, night.idx), ...others, 0);
   // if nothing fits at this dare's own stage, allow one stage further rather than losing the turn
-  const sub = E.substitute(card, night.deal.pools, night.used, { minClothing: minC })
-    || E.substitute(card, night.deal.pools, night.used, { minClothing: minC, maxClothing: Math.min(3, card.dare.clothing + 1) })
+  // never a look-alike of the skipped dare, nor of anything else tonight
+  const notAgain = new Set([card.act, card.family || E.familyOf(card.act), ...night.rounds.flatMap((x) => x.cards.map((c) => c.family))]);
+  const sub = E.substitute(card, night.deal.pools, night.used, { minClothing: minC, avoidActs: notAgain })
+    || E.substitute(card, night.deal.pools, night.used, { minClothing: minC, avoidActs: notAgain, maxClothing: Math.min(3, card.dare.clothing + 1) })
     || nearestFit(r, which, minC); // never lose a turn
   if (sub) {
     night.used.add(sub.dare.id); r.cards[which] = card.bonus ? { ...sub, bonus: true } : sub; night.note = prefix + 'Swapped for another dare with the same people.';
@@ -991,7 +1014,7 @@ function updateRemaining() {
   const laterPlan = night.plan.map((n, i) => (i + 1 > curLevel ? n : 0));
   if (laterPlan.some((n) => n > 0)) {
     const tonight = night.rounds.flatMap((r) => r.cards.map((c) => c.act));
-    const d = E.dealNight({ perLevel: laterPlan, players, rules: R, kit, deck: deck(), source, noWatch, recent: [...store.get('history', []), ...tonight] });
+    const d = E.dealNight({ perLevel: laterPlan, players, rules: R, kit, deck: deck(), source, noWatch, recent: [...store.get('history', []), ...tonight], rested: restedNow() });
     Object.assign(night.deal.pools, d.pools);
     d.cards.forEach((c) => night.used.add(c.dare.id));
     later = buildRounds(d.cards);
@@ -1014,9 +1037,11 @@ function nearestFit(r, which, minC) {
   const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
   const turns = (c) => c.active || c.people;
   const otherPeople = r.cards.filter((_, i) => i !== which).flatMap((c) => c.people);
-  const ok = (c, allowUsed) => c.dare.id !== card.dare.id && (allowUsed || !night.used.has(c.dare.id)) && c.dare.clothing >= minC &&
+  const ok = (c, allowUsed) => c.dare.id !== card.dare.id && c.family !== card.family && (allowUsed || !night.used.has(c.dare.id)) && c.dare.clothing >= minC &&
     same(turns(c), turns(card)) && !c.people.some((n) => otherPeople.includes(n)) && (r.cards.length === 1 || c.dare.clothing === Math.max(minC, ...r.cards.filter((_, i) => i !== which).map((x) => x.dare.clothing)));
-  const fresh = pool.filter((c) => ok(c, false)), any = fresh.length ? fresh : pool.filter((c) => ok(c, true));
+  const tonight = new Set(night.rounds.flatMap((x) => x.cards.map((c) => c.family)));
+  const fresh = pool.filter((c) => ok(c, false)), unlike = fresh.filter((c) => !tonight.has(c.family));
+  const any = unlike.length ? unlike : fresh.length ? fresh : pool.filter((c) => ok(c, true));
   if (!any.length) return null;
   const lo = Math.min(...any.map((c) => c.dare.clothing));
   const best = any.filter((c) => c.dare.clothing === lo);
@@ -1050,7 +1075,7 @@ function cloneNight(n) {
   return { ...n, rounds: n.rounds.map((r) => ({ ...r, cards: r.cards.slice() })), used: new Set(n.used), stats: JSON.parse(JSON.stringify(n.stats)), drinks: { ...n.drinks }, picks: { ...n.picks } };
 }
 function snapshot(label) {
-  undoSnap = { night: cloneNight(night), history: store.get('history', []), label };
+  undoSnap = { night: cloneNight(night), history: store.get('history', []), skips: store.get('skips', {}), rested: store.get('rested', {}), label };
   $('#undoLabel').textContent = label;
   $('#undoBar').classList.add('on');
   clearTimeout(undoTimer); undoTimer = setTimeout(hideUndo, 8000);
@@ -1059,7 +1084,7 @@ function hideUndo() { clearTimeout(undoTimer); undoSnap = null; const b = $('#un
 function undo() {
   if (!undoSnap) return;
   stopTimer();
-  night = undoSnap.night; store.set('history', undoSnap.history);
+  night = undoSnap.night; store.set('history', undoSnap.history); store.set('skips', undoSnap.skips || {}); store.set('rested', undoSnap.rested || {});
   hideUndo();
   if (night.phase === 'dare') resetTimer();
   renderGame(true);
