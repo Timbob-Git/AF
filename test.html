@@ -76,9 +76,8 @@
   .clocks { display:flex; gap:8px; margin-bottom:10px; }
   .clock { flex:1; min-width:0; display:flex; align-items:center; gap:8px; background:rgba(15,15,15,.95); border:2px solid rgba(255,0,128,.35); border-radius:16px; padding:8px 10px; }
   .clock .who { font-size:.72rem; line-height:1.25; font-weight:700; overflow:hidden; }
-  .clock:not(.two) .tdisp { text-align:center; padding-left:84px; }
+  .clock .tdisp, .clock .cue-note { text-align:center; padding-left:84px; }
   .clock .tdisp { font-size:1.9rem; color:var(--cyan); font-weight:300; letter-spacing:2px; text-shadow:0 0 10px rgba(0,255,255,.6); white-space:nowrap; }
-  .clock.two .tdisp { font-size:1.35rem; letter-spacing:1px; }
   .clock .cue-note { font-size:.75rem; font-weight:800; letter-spacing:1px; color:var(--pink); text-transform:uppercase; min-height:0; }
   .clock button { padding:9px 12px; font-size:1.05rem; border-radius:12px; letter-spacing:0; flex-shrink:0; }
   .clock.cueing { border-color:var(--pink); box-shadow:0 0 25px rgba(255,0,128,.8); }
@@ -129,6 +128,8 @@
   @media (max-width:600px) {
     .neon-logo { font-size:6rem; }
     .dare-card { height:400px; padding:58px 18px 28px; }
+    .badge { top:14px; padding:5px 10px; font-size:.62rem; letter-spacing:1px; }
+    #kindBadge { left:12px; } #lvlBadge { right:12px; }
     .main-actions .big { padding:16px 28px; }
     .grid2 { grid-template-columns:1fr; }
   }
@@ -1402,9 +1403,9 @@ function renderGame(animate) {
 }
 
 // ---- timers ----
-// One clock per round, except when two pairs play different dares at once: then each pair has
-// its own clock, because they rarely start at the same moment. A clock chimes at the moments
-// its dare changes ("swap every 30 seconds", "at one minute, swap partners").
+// One clock per round. When two pairs play different dares at once it runs for the longer one,
+// tells the other pair when their own time is up, and chimes for each pair's dare by name at the
+// moments it changes ("swap every 30 seconds", "at one minute, swap partners").
 // tSec / tInt mirror the first clock / whether any clock is running.
 let clocks = [], tSec = 0, tInt = null;
 let autoT = null, timesUp = false;
@@ -1418,32 +1419,41 @@ function resetTimer() {
   const r = curRound();
   if (!r) clocks = [makeClock(60)];
   else if (r.rooms) clocks = [makeClock(r.rooms * 60)];
-  else if (splitRound(r)) clocks = r.cards.map((c) => makeClock(clockSecs(c, r), c, r));
+  else if (splitRound(r)) {
+    const secs = r.cards.map((c) => clockSecs(c, r)), k = makeClock(Math.max(...secs));
+    r.cards.forEach((c, i) => {
+      const who = pairText(c);
+      E.cueTimes(stepText(c, r), secs[i]).forEach((q) => k.cues.push({ at: q.at, say: `${who}: ${q.say}` }));
+      if (secs[i] < k.total) k.cues.push({ at: secs[i], say: `${who}: time's up`, stop: who });
+    });
+    k.cues.sort((a, b) => a.at - b.at);
+    clocks = [k];
+  }
   else clocks = [makeClock(Math.max(...r.cards.map((c) => clockSecs(c, r))), r.cards[0], r)]; // one dare, or the same dare side by side
   buildTimerBar(); renderTimer();
   if (autoTimer && r && !r.rooms) autoT = setTimeout(() => { if (night.phase === 'dare') { clocks.forEach((k, i) => { if (!k.iv && k.secs > 0) startClock(i); }); renderTimer(); } }, 2200);
 }
 function buildTimerBar() {
-  const r = curRound(), split = splitRound(r);
-  $('#timerBar').innerHTML = clocks.map((k, i) => `<div class="clock${split ? ' two' : ''}" id="tK${i}">
-    <div style="flex:1;min-width:0">${split ? `<div class="who">${r.cards[i].casting.people.map(nameHtml).join(' &amp; ')}</div>` : ''}
-      <div class="tdisp" id="tD${i}">00:00</div><div class="cue-note" id="tC${i}"></div></div>
+  $('#timerBar').innerHTML = clocks.map((k, i) => `<div class="clock" id="tK${i}">
+    <div style="flex:1;min-width:0"><div class="tdisp" id="tD${i}">00:00</div><div class="cue-note" id="tC${i}"></div></div>
     <button class="btn-secondary" id="tP${i}" onclick="toggleClock(${i})" aria-label="Start or pause">▶</button>
-    ${split ? '' : `<button class="btn-secondary" onclick="resetClock(${i})" aria-label="Restart the clock">↻</button>`}</div>`).join('');
+    <button class="btn-secondary" onclick="resetClock(${i})" aria-label="Restart the clock">↻</button></div>`).join('');
 }
 function startClock(i) {
   const k = clocks[i]; if (!k || k.iv || !k.secs) return;
   k.iv = setInterval(() => {
     k.secs = Math.max(0, k.secs - 1);
-    const cue = k.cues.find((c) => c.at === k.total - k.secs);
-    if (cue && k.secs) chime(i, cue.say);
+    const due = k.cues.filter((c) => c.at === k.total - k.secs);
+    if (due.length && k.secs) chime(i, due.map((c) => c.say).join(' · '), due.find((c) => c.stop));
     if (!k.secs) { clearInterval(k.iv); k.iv = null; k.up = true; clockUp(i); }
     renderTimer();
   }, 1000);
 }
 // a chime and a buzz at the moment the dare changes, with what to do on the clock
-function chime(i, say) {
+// (stop: one pair's own time is up while the clock carries on for the other: the time's-up beep, and a note that stays)
+function chime(i, say, stop) {
   const k = clocks[i]; k.cue = say; clearTimeout(k.cueT); k.cueT = setTimeout(() => { k.cue = ''; renderTimer(); }, 3500);
+  if (stop) { k.done = `${stop.stop}: time's up`; beep(); setTimeout(beep, 450); try { navigator.vibrate && navigator.vibrate(300); } catch {} return; }
   tone(1250, 0, .18); tone(1650, .2, .25);
   try { navigator.vibrate && navigator.vibrate([90, 70, 90]); } catch {}
 }
@@ -1452,7 +1462,7 @@ function clockUp(i) {
   beep(); try { navigator.vibrate && navigator.vibrate(300); } catch {} // one pair's time is up; the other is still going
 }
 function toggleClock(i) { const k = clocks[i]; if (!k) return; if (k.iv) { clearInterval(k.iv); k.iv = null; } else { if (!k.secs) { k.secs = k.total; k.up = false; } startClock(i); } clearTimeout(autoT); renderTimer(); }
-function resetClock(i) { const k = clocks[i]; if (!k) return; clearInterval(k.iv); k.iv = null; k.secs = k.total; k.up = false; timesUp = false; clearTimeout(autoT); renderTimer(); }
+function resetClock(i) { const k = clocks[i]; if (!k) return; clearInterval(k.iv); k.iv = null; k.secs = k.total; k.up = false; k.done = ''; timesUp = false; clearTimeout(autoT); renderTimer(); }
 // start or pause every clock together (the single ▶, and the private-rooms button)
 function toggleTimer() {
   if (!clocks.length) resetTimer();
@@ -1481,7 +1491,8 @@ function renderTimer() {
     d.style.color = k.up && !k.secs ? 'var(--pink)' : k.secs <= 10 && k.iv ? '#ff4444' : 'var(--cyan)';
     p.textContent = k.iv ? '⏸' : '▶';
     const next = k.cues.find((x) => x.at > k.total - k.secs);
-    c.textContent = k.cue || (next && k.iv ? `${next.say.replace('!', '')} at ${Math.floor((k.total - next.at) / 60)}:${String((k.total - next.at) % 60).padStart(2, '0')}` : '');
+    const when = next && `${Math.floor((k.total - next.at) / 60)}:${String((k.total - next.at) % 60).padStart(2, '0')}`;
+    c.textContent = k.cue || [k.done, next && k.iv ? `${next.say.replace(/!$/, '')} at ${when}` : ''].filter(Boolean).join(' · ');
     c.style.color = k.cue ? 'var(--pink)' : '#888';
     box.classList.toggle('cueing', !!k.cue); box.classList.toggle('up', k.up && !k.secs);
   });
