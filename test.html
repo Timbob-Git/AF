@@ -55,21 +55,48 @@
   .list { max-height:420px; overflow-y:auto; }
 
   /* game */
-  .topbar { display:grid; grid-template-columns:repeat(5, 1fr); gap:6px; margin-bottom:10px; }
-  .topbar button { width:100%; padding:9px 2px !important; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  @media (max-width:420px) { .topbar button { font-size:.62rem !important; letter-spacing:.5px; } }
-  .stages { display:flex; gap:6px; margin-bottom:10px; }
-  .stages div { flex:1; text-align:center; font-size:.68rem; letter-spacing:1px; text-transform:uppercase; padding:6px 2px; border-radius:10px; border:1px solid rgba(0,255,255,.2); color:#777; line-height:1.4; }
-  .stages div.on { color:#fff; background:rgba(255,0,128,.22); border-color:var(--pink); box-shadow:0 0 15px rgba(255,0,128,.4); }
-  .stages div.done { color:var(--cyan); }
+  /* one slim row: where you are in the night, and a menu for everything else */
+  .progress-row { display:flex; align-items:center; gap:12px; margin-bottom:10px; }
+  .progress-row .prog { flex:1; min-width:0; }
+  #progLabel { font-size:.72rem; letter-spacing:2px; text-transform:uppercase; color:var(--cyan); margin-bottom:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #progLabel b { color:#fff; font-weight:700; }
+  .stages { display:flex; gap:4px; height:8px; }
+  .stages div { position:relative; border-radius:4px; background:rgba(255,255,255,.08); overflow:hidden; min-width:6px; }
+  .stages div i { position:absolute; inset:0 auto 0 0; background:linear-gradient(90deg,var(--cyan),#00ffdd); border-radius:4px; }
+  .stages div.on { box-shadow:0 0 10px rgba(255,0,128,.7); background:rgba(255,0,128,.25); }
+  .stages div.on i { background:linear-gradient(90deg,var(--pink),#ff4da6); }
+  .menu-btn { padding:8px 14px !important; font-size:1.3rem !important; line-height:1; border-radius:12px !important; letter-spacing:0 !important; }
+  .menu-box button { width:100%; margin-bottom:10px; }
+  /* the timer and the main buttons stay pinned to the bottom of the screen during play */
+  .dock { margin-bottom:.8rem; }
+  .dock.pinned { position:sticky; bottom:0; z-index:20; padding:10px 0 calc(6px + env(safe-area-inset-bottom)); margin-bottom:0; }
+  /* only when the dare runs on behind it: a dark backing so the words don't show through */
+  .dock.pinned.floating { background:linear-gradient(to bottom, rgba(10,10,10,0), rgba(10,10,10,.92) 22px, #0a0a0a); }
+  .dock .main-actions { margin-bottom:0; }
+  .clocks { display:flex; gap:8px; margin-bottom:10px; }
+  .clock { flex:1; min-width:0; display:flex; align-items:center; gap:8px; background:rgba(15,15,15,.95); border:2px solid rgba(255,0,128,.35); border-radius:16px; padding:8px 10px; }
+  .clock .who { font-size:.72rem; line-height:1.25; font-weight:700; overflow:hidden; }
+  .clock:not(.two) .tdisp { text-align:center; padding-left:84px; }
+  .clock .tdisp { font-size:1.9rem; color:var(--cyan); font-weight:300; letter-spacing:2px; text-shadow:0 0 10px rgba(0,255,255,.6); white-space:nowrap; }
+  .clock.two .tdisp { font-size:1.35rem; letter-spacing:1px; }
+  .clock .cue-note { font-size:.75rem; font-weight:800; letter-spacing:1px; color:var(--pink); text-transform:uppercase; min-height:0; }
+  .clock button { padding:9px 12px; font-size:1.05rem; border-radius:12px; letter-spacing:0; flex-shrink:0; }
+  .clock.cueing { border-color:var(--pink); box-shadow:0 0 25px rgba(255,0,128,.8); }
+  .clock.up { border-color:var(--pink); }
+  /* two dares at once: one card per pair, each with its own clock */
+  .pair-card { text-align:left; border:2px solid rgba(0,255,255,.25); border-radius:18px; padding:12px 14px; margin:.5em 0; background:rgba(0,0,0,.25); cursor:pointer; }
+  .pair-card .who { font-size:.75em; font-weight:700; letter-spacing:1px; margin-bottom:.35em; display:flex; justify-content:space-between; gap:8px; align-items:baseline; }
+  .pair-card .who span.hint { font-size:.7em; color:#777; font-weight:400; letter-spacing:0; white-space:nowrap; }
+  .pair-card.focus { font-size:1.18em; border-color:var(--pink); }
+  .pair-card.folded { opacity:.6; padding:8px 14px; }
   .dare-card.compact { height:auto !important; padding:20px 18px !important; }
-  .dare-card.tall { height:auto !important; min-height:430px; padding-top:60px !important; }
+  .dare-card.tall { height:auto !important; min-height:300px; padding-top:60px !important; padding-left:12px !important; padding-right:12px !important; }
   #undoBar { display:none; justify-content:center; align-items:center; gap:12px; margin:2px auto 12px; }
   #undoBar.on { display:flex; }
   #undoBar button { padding:8px 18px; font-size:.8rem; white-space:nowrap; letter-spacing:1px; }
-  .dare-card.compact .timer-bar { display:none; }
   .dare-card { background:var(--card); backdrop-filter:blur(20px); border:2px solid rgba(255,0,128,.3); padding:64px 34px 96px; border-radius:25px; text-align:center; margin-bottom:1rem;
-    box-shadow:0 0 60px rgba(255,0,128,.25), inset 0 0 40px rgba(0,255,255,.05); position:relative; height:480px; display:flex; flex-direction:column; justify-content:center; overflow:hidden; }
+    box-shadow:0 0 60px rgba(255,0,128,.25), inset 0 0 40px rgba(0,255,255,.05); position:relative; height:440px; display:flex; flex-direction:column; justify-content:center; overflow:hidden; }
+  .dare-card { padding-bottom:34px; }
   .badge { position:absolute; top:18px; padding:7px 15px; border-radius:20px; font-size:.75rem; font-weight:800; letter-spacing:2px; text-transform:uppercase; }
   #kindBadge { left:18px; background:rgba(0,255,255,.15); border:1px solid rgba(0,255,255,.45); color:var(--cyan); }
   #lvlBadge { right:18px; background:linear-gradient(135deg,var(--pink),#ff4da6); box-shadow:0 0 20px rgba(255,0,128,.6); }
@@ -78,9 +105,6 @@
   .dare-text { font-size:2rem; line-height:1.7; color:#f0f0f0; font-weight:300; overflow-wrap:break-word; }
   .dare-text b { font-weight:700; }
   .veto { margin-top:14px; border:1px dashed var(--warn); color:var(--warn); border-radius:12px; padding:8px 12px; font-size:.9rem; flex-shrink:0; }
-  .timer-bar { position:absolute; bottom:0; left:0; right:0; display:flex; align-items:center; justify-content:space-between; padding:14px 26px; border-top:1px solid rgba(255,0,128,.2); background:rgba(10,10,10,.5); }
-  #timerDisplay { font-size:2rem; color:var(--cyan); font-weight:300; letter-spacing:3px; text-shadow:0 0 10px rgba(0,255,255,.6); }
-  .timer-bar button { padding:10px 14px; font-size:1.1rem; border-radius:12px; }
   .main-actions { display:flex; gap:10px; justify-content:center; margin-bottom:.8rem; flex-wrap:wrap; }
   .main-actions .big { font-size:1.05rem; padding:18px 44px; letter-spacing:3px; }
 
@@ -104,7 +128,7 @@
 
   @media (max-width:600px) {
     .neon-logo { font-size:6rem; }
-    .dare-card { height:430px; padding:58px 18px 90px; }
+    .dare-card { height:400px; padding:58px 18px 28px; }
     .main-actions .big { padding:16px 28px; }
     .grid2 { grid-template-columns:1fr; }
   }
@@ -210,14 +234,10 @@
 
   <!-- GAME -->
   <div class="screen" id="gameScreen">
-    <div class="topbar">
-      <button class="btn-secondary small" onclick="showStats()">Stats</button>
-      <button class="btn-secondary small" onclick="pause()">Pause</button>
-      <button class="btn-secondary small" onclick="skipLevel()" title="Skip to the next level">Skip lvl</button>
-      <button class="btn-secondary small" onclick="restartGame()">Restart</button>
-      <button class="btn-secondary small" onclick="goStart()">Exit</button>
+    <div class="progress-row">
+      <div class="prog"><div id="progLabel"></div><div class="stages" id="stageStrip"></div></div>
+      <button class="btn-secondary menu-btn" onclick="openMenu()" aria-label="Menu">☰</button>
     </div>
-    <div class="stages" id="stageStrip"></div>
     <div class="dare-card" id="card">
       <div class="badge" id="kindBadge" style="display:none"></div>
       <div class="badge" id="toyBadge" style="display:none">🚀 Toy</div>
@@ -225,16 +245,11 @@
       <p class="participants-turn" id="turnLine"></p>
       <div class="dare-text" id="dareText"></div>
       <div id="vetoLine"></div>
-      <div class="timer-bar" id="timerBar" style="visibility:hidden">
-        <div style="flex:1"></div>
-        <div id="timerDisplay">00:00</div>
-        <div style="flex:1; display:flex; gap:8px; justify-content:flex-end">
-          <button class="btn-secondary" id="tPlay" onclick="toggleTimer()">▶</button>
-          <button class="btn-secondary" onclick="resetTimer(true)">↻</button>
-        </div>
-      </div>
     </div>
-    <div class="main-actions" id="actions"></div>
+    <div class="dock" id="dock">
+      <div class="clocks" id="timerBar" style="display:none"></div>
+      <div class="main-actions" id="actions"></div>
+    </div>
     <div id="undoBar"><span class="muted" id="undoLabel"></span><button class="btn-cyan" onclick="undo()">↶ Undo</button></div>
     <div id="startPanels"></div>
   </div>
@@ -250,15 +265,26 @@
     <div class="button-row" style="margin-top:20px"><button onclick="$('#statsModal').classList.remove('on')">CLOSE</button></div>
   </div>
 </div>
+<div class="modal" id="menuModal" onclick="if(event.target===this)closeMenu()">
+  <div class="modal-box menu-box">
+    <h1 style="font-size:1.4rem;margin-top:0">MENU</h1>
+    <button class="btn-cyan" onclick="closeMenu(); showStats()">Stats</button>
+    <button class="btn-cyan" onclick="closeMenu(); pause()">Pause</button>
+    <button class="btn-secondary" id="menuSkip" onclick="closeMenu(); skipLevel()">Skip to the next level</button>
+    <button class="btn-secondary" onclick="closeMenu(); restartGame()">Restart with a new deal</button>
+    <button class="btn-secondary" onclick="closeMenu(); goStart()">Exit to the home screen</button>
+    <button onclick="closeMenu()">Back to the game</button>
+  </div>
+</div>
 <div class="modal" id="pauseOverlay" onclick="resume()"><div style="font-size:1.6rem;color:#fff;letter-spacing:4px">PAUSED</div><div>Tap anywhere to carry on</div></div>
 
-<script src="dare-engine.js?v=202612172259"></script>
-<script src="scenes-pack2.js?v=202612172259"></script>
-<script src="scenes-pack3.js?v=202612172259"></script>
-<script src="scenes-pack4.js?v=202612172259"></script>
-<script src="scenes-pack5.js?v=202612172259"></script>
-<script src="scenes-pack6.js?v=202612172259"></script>
-<script src="scenes-living.js?v=202612172259"></script>
+<script src="dare-engine.js?v=202612222057"></script>
+<script src="scenes-pack2.js?v=202612222057"></script>
+<script src="scenes-pack3.js?v=202612222057"></script>
+<script src="scenes-pack4.js?v=202612222057"></script>
+<script src="scenes-pack5.js?v=202612222057"></script>
+<script src="scenes-pack6.js?v=202612222057"></script>
+<script src="scenes-living.js?v=202612222057"></script>
 <script>
 const E = window.DareEngine;
 const $ = (s) => document.querySelector(s);
@@ -493,7 +519,6 @@ const WEARING = [['Fully dressed', 1, 'start from the top'], ['Down to underwear
 const wearingNow = () => (quick.wearing || 1);
 const HOWLONG = [['30 min', 30], ['1 hour', 60], ['2 hours', 120], ['3 hours', 180]];
 // Rough minutes per card at each level, including reading it out and getting into position.
-const MIN_PER_CARD = [0, 2.5, 3, 4, 4.5, 6]; // timers are 30 seconds to 2 minutes
 let quick = store.get('quick', { where: 0, len: 1, custom: false });
 if (!HOWLONG[quick.len]) quick.len = 1;
 let drinkSkip = store.get('drinkSkip', true);
@@ -508,9 +533,20 @@ function makePlan(start, total) {
   raw.map((x, i) => [x - Math.floor(x), i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0) { out[i]++; left--; } });
   return [1, 2, 3, 4, 5].map((l) => (l < start ? 0 : out[lv.indexOf(l)]));
 }
-// Each "turn each" adds about 1.75 cards (four people, roughly 2.3 people per card).
-// Playing two dares at once saves about 20% (measured over test deals).
-const planMinutes = (p) => p.reduce((s, n, i) => s + n * 1.75 * MIN_PER_CARD[i + 1], 0) * (together ? 0.8 : 1);
+// ---- how long things take ----
+// A round takes its timer plus the time around it: reading the dare, getting into position,
+// clothes, a laugh. AROUND_SECS is that time by level until the app has learnt your own pace.
+const AROUND_SECS = [0, 75, 90, 105, 120, 140];
+const CHECKIN_SECS = 60;
+// Seconds per "turn each" at each level, measured over test deals with the same model as
+// roundSecs: [timer part, around part]. Two dares at once share the time, so it's less.
+const PER_TURN = { together: [[0, 0], [60, 115], [112, 147], [170, 186], [146, 172], [185, 215]], apart: [[0, 0], [74, 130], [120, 155], [165, 186], [183, 213], [215, 260]] };
+/** How much longer (or shorter) than the default your rounds take, learnt from the last 40 rounds. */
+function paceFactor() { const p = store.get('pace', []); return p.length < 5 ? 1 : Math.max(0.5, Math.min(2.5, p.reduce((a, b) => a + b, 0) / p.length)); }
+// Each level played also has a fixed cost whatever its length (its check-in, finding your feet): PER_LEVEL_SECS.
+const PER_LEVEL_SECS = 150;
+const planMinutes = (p) => { const t = PER_TURN[together ? 'together' : 'apart'], k = paceFactor();
+  return (p.reduce((s, n, i) => s + n * (t[i + 1][0] + t[i + 1][1] * k) * 0.93, 0) + p.filter((n) => n > 0).length * PER_LEVEL_SECS * k) / 60; };
 /** Turns each that best fill `minutes`, starting at level `start`. */
 function turnsFor(start, minutes) {
   let best = 1, bd = Infinity;
@@ -518,10 +554,29 @@ function turnsFor(start, minutes) {
   return best;
 }
 const activePlan = () => (quick.custom ? plan : makePlan(WHERE[quick.where][1], turnsFor(WHERE[quick.where][1], HOWLONG[quick.len][1])));
-// Two dares played at once take one slot of time, not two.
-// Stories take longer (one slot per step); private rooms take their own minutes.
-const roundsMinutes = (rounds) => Math.round(rounds.reduce((s, r) => s + (r.rooms ? r.rooms + 2
-  : MIN_PER_CARD[roundLevel(r)] * (r.cards.length > 1 ? 1.15 : 1) * (r.cards[0].dare.steps ? 1 + 0.6 * r.cards[0].dare.steps.length : 1)), 0) / 5) * 5;
+// Two dares played at once take one slot of time (the longer of the two). A story adds each
+// part's time; private rooms take their own minutes. Check-ins come at each new level and every 5 rounds.
+const roundParts = (r) => 1 + Math.max(0, ...r.cards.map((c) => (c.dare.steps ? c.dare.steps.length : 0)));
+const clockSecs = (c, r) => Math.max(30, Math.min(120, c.dare.steps || c.chain ? partSecs(c, r) : c.dare.duration || 60));
+function roundTimerSecs(r) {
+  if (r.rooms) return r.rooms * 60;
+  let s = 0;
+  for (let p = 0; p < roundParts(r); p++) s += Math.max(...r.cards.map((c) => clockSecs(c, { ...r, step: p })));
+  return s;
+}
+const aroundSecs = (r) => AROUND_SECS[roundLevel(r)] * (1 + 0.35 * (roundParts(r) - 1));
+const roundSecs = (r, k = paceFactor()) => (r.rooms ? r.rooms * 60 + 120 : roundTimerSecs(r) + aroundSecs(r) * k);
+function roundsMinutes(rounds) {
+  const levels = new Set(rounds.map(roundLevel)).size, checks = levels + Math.floor(rounds.length / 5);
+  return Math.round((rounds.reduce((s, r) => s + roundSecs(r), 0) + checks * CHECKIN_SECS * paceFactor()) / 60 / 5) * 5;
+}
+// Learn your pace: how long each round really took (pauses left out), against the model.
+function learnPace(r) {
+  if (!r || !r.startedAt || r.rooms) return;
+  const secs = (Date.now() - r.startedAt - (r.paused || 0)) / 1000, around = secs - roundTimerSecs(r);
+  if (secs < 20 || around < 0 || around > 900) return; // skipped through, or left on the table
+  const pace = store.get('pace', []); pace.push(Math.max(0.3, Math.min(3, around / aroundSecs(r)))); store.set('pace', pace.slice(-40));
+}
 function setQuick(k, v) { quick[k] = v; if (k !== 'custom' && k !== 'wearing') quick.custom = false; store.set('quick', quick); renderGame(); }
 const drinkFor = (level) => (level <= 2 ? 'a sip' : level === 3 ? 'two big sips' : 'a shot');
 
@@ -810,6 +865,8 @@ function draw() {
   const carryOver = samePeople && !r.rooms;
   if (!night.skipCheck && (newLevel || (!inStreak && night.sinceCheck >= 5))) { night.phase = 'checkin'; night.nextLevel = newLevel ? roundLevel(r) : 0; return renderGame(); }
   night.skipCheck = false;
+  if (!r.startedAt) r.startedAt = Date.now(); // for learning your pace
+  night.focus = null;
   if (carryOver) { night.phase = 'dare'; night.note = newLevel ? `Keep going: same partners, now level ${roundLevel(r)}.` : 'Keep going: same partners, a little further.'; resetTimer(); return renderGame(true); }
   night.phase = 'names';
   renderGame(true);
@@ -836,6 +893,7 @@ function choose(i) {
 }
 function done() {
   snapshot('Dare done');
+  learnPace(curRound());
   for (const c of curRound().cards) {
     // count turns the same way the dealer does: watchers don't use one up
     if (!c.bonus) E.recordPlay(night.stats, c.dare, { ...c.casting, people: turnPeople(c).map(byName).filter(Boolean) }, c.kind);
@@ -1096,8 +1154,16 @@ function undo() {
   if (night.phase === 'dare') resetTimer();
   renderGame(true);
 }
-function pause() { stopTimer(); $('#pauseOverlay').classList.add('on'); }
-function resume() { $('#pauseOverlay').classList.remove('on'); }
+function pause() { stopTimer(); renderTimer(); night.pausedAt = Date.now(); $('#pauseOverlay').classList.add('on'); }
+function resume() {
+  const r = curRound();
+  if (night.pausedAt && r) r.paused = (r.paused || 0) + (Date.now() - night.pausedAt);
+  night.pausedAt = 0; $('#pauseOverlay').classList.remove('on');
+}
+function openMenu() { $('#menuSkip').style.display = night.rounds.length && PLAYING.includes(night.phase) && night.phase !== 'dealt' ? '' : 'none'; $('#menuModal').classList.add('on'); }
+function closeMenu() { $('#menuModal').classList.remove('on'); }
+// two dares at once: tap a pair's card to show just theirs, tap again for both
+function focusPair(i) { night.focus = night.focus === i ? null : i; renderGame(); }
 
 // ---- rendering the card ----
 function setBadges(round) {
@@ -1132,6 +1198,13 @@ function dareBlock(c, R, label, round) {
     (c.dare.title ? `<div style="color:var(--pink);font-size:.55em;letter-spacing:3px;text-transform:uppercase;margin-bottom:.3em">${E.esc(c.dare.title)}${total ? ` · part ${step + 1} of ${total}` : ''}</div>` : '') +
     E.render({ ...c.dare, text: round ? stepText(c, round) : c.dare.text }, c.casting, true, R) + '</div>';
 }
+/** One pair's dare in a two-at-once round, in its own card. Tap to show only that one (to hand the phone over). */
+function pairCard(c, i, R, r) {
+  const f = night.focus, who = `<span>${pairNames(c)}</span>`;
+  if (f != null && f !== i) return `<div class="pair-card folded" onclick="focusPair(${i})"><div class="who" style="margin:0">${who}<span class="hint">their dare · tap to show</span></div></div>`;
+  return `<div class="pair-card${f === i ? ' focus' : ''}" onclick="focusPair(${i})"><div class="who">${who}<span class="hint">${f === i ? 'tap to show both' : 'tap to show just yours'}</span></div>` +
+    dareBlock(c, R, null, r) + '</div>';
+}
 let screenToken = 0; // bumps on every render so late animation callbacks can't overwrite a newer screen
 function flash(fn) {
   const t = $('#dareText'), turn = $('#turnLine'), card = $('#card');
@@ -1161,6 +1234,7 @@ function fitText() {
   let lo = 0.8, hi = 2.8;
   for (let i = 0; i < 20; i++) { const mid = (lo + hi) / 2; t.style.fontSize = mid + 'rem'; if (t.scrollHeight <= avail) lo = mid; else hi = mid; }
   t.style.fontSize = lo * 0.98 + 'rem';
+  dockFloat();
 }
 
 function renderGame(animate) {
@@ -1172,15 +1246,20 @@ function renderGame(animate) {
   // level strip: progress through the dealt cards
   const playing = ['names', 'choose', 'dare', 'skip', 'checkin'].includes(night.phase);
   const curLvl = playing && curRound() ? roundLevel(curRound()) : 0;
-  $('#stageStrip').innerHTML = [1, 2, 3, 4, 5].map((l) => {
-    const inLvl = night.rounds.filter((r) => roundLevel(r) === l);
-    const doneN = night.rounds.slice(0, night.idx).filter((r) => roundLevel(r) === l).length;
-    const cls = l === curLvl ? 'on' : (playing || night.phase === 'end') && inLvl.length && doneN === inLvl.length ? 'done' : '';
-    const sub = night.rounds.length ? (l === curLvl ? `${Math.min(doneN + 1, inLvl.length)}/${inLvl.length}` : `${inLvl.length} rounds`) : `${activePlan()[l - 1]} each`;
-    return `<div class="${cls}">L${l} ${LEVEL_NAMES[l - 1]}<br>${sub}</div>`;
+  const lvls = [1, 2, 3, 4, 5].map((l) => {
+    const inLvl = night.rounds.filter((r) => roundLevel(r) === l).length;
+    return { l, n: night.rounds.length ? inLvl : activePlan()[l - 1], done: night.rounds.slice(0, night.idx).filter((r) => roundLevel(r) === l).length };
+  }).filter((x) => x.n > 0);
+  $('#stageStrip').innerHTML = lvls.map((x) => {
+    const frac = night.phase === 'end' ? 1 : playing ? x.done / x.n : 0;
+    return `<div class="${x.l === curLvl ? 'on' : ''}" style="flex:${x.n}"><i style="width:${Math.round(frac * 100)}%"></i></div>`;
   }).join('');
+  const cl = lvls.find((x) => x.l === curLvl);
+  $('#progLabel').innerHTML = cl ? `<b>Level ${curLvl}</b> · ${LEVEL_NAMES[curLvl - 1]} · ${Math.min(cl.done + 1, cl.n)} of ${cl.n}`
+    : night.phase === 'end' ? 'Night complete' : night.rounds.length ? `${night.rounds.length} rounds dealt` : "Tonight's plan";
   const turn = $('#turnLine'), text = $('#dareText'), veto = $('#vetoLine'), acts = $('#actions');
-  $('#timerBar').style.visibility = night.phase === 'dare' ? 'visible' : 'hidden';
+  $('#timerBar').style.display = night.phase === 'dare' ? '' : 'none';
+  $('#dock').classList.toggle('pinned', ['names', 'choose', 'dare', 'skip', 'checkin'].includes(night.phase));
   veto.innerHTML = night.note ? `<div class="muted" style="margin-top:10px">${E.esc(night.note)}</div>` : '';
   let a = '', panels = '';
 
@@ -1268,7 +1347,7 @@ function renderGame(animate) {
     } else if (isMirror(r)) {
       html = dareBlock(cs[0], R) + `<div style="font-size:.75em;margin-top:.6em">Side by side, ${pairNames(cs[1])} do exactly the same.<div class="muted" style="font-size:.8em">First pair to stop loses.</div></div>`;
     } else {
-      html = cs.length > 1 ? cs.map((c) => dareBlock(c, R, null, r)).join(SAME_TIME) : dareBlock(cs[0], R, null, r);
+      html = cs.length > 1 ? cs.map((c, i) => pairCard(c, i, R, r)).join('') : dareBlock(cs[0], R, null, r);
       if (r.wait && cs.length === 1) html += waitBlock(r);
     }
     if (isTall() || r.rooms) { turn.textContent = ''; text.innerHTML = html; text.style.fontSize = '1.15rem'; }
@@ -1318,25 +1397,67 @@ function renderGame(animate) {
   if (night.phase === 'end') clearSaved(); else saveNight(); // keep the night safe after every change
   $('#card').classList.toggle('compact', night.phase === 'start');
   $('#card').classList.toggle('tall', !!isTall());
+  dockFloat();
   if (!['dare', 'names', 'start', 'choose'].includes(night.phase)) fitText();
 }
 
-// ---- timer ----
-let tSec = 0, tInt = null;
-// Every dare is on the clock: the timer starts by itself a moment after the dare appears,
-// and when it runs out everyone stops there. Story steps use the time their own words give.
+// ---- timers ----
+// One clock per round, except when two pairs play different dares at once: then each pair has
+// its own clock, because they rarely start at the same moment. A clock chimes at the moments
+// its dare changes ("swap every 30 seconds", "at one minute, swap partners").
+// tSec / tInt mirror the first clock / whether any clock is running.
+let clocks = [], tSec = 0, tInt = null;
 let autoT = null, timesUp = false;
+const splitRound = (r) => !!r && !r.rooms && r.cards.length > 1 && !isMirror(r);
+function makeClock(secs, card, r) {
+  return { secs, total: secs, iv: null, up: false, cue: '', cueT: null, cues: card && r && !r.rooms ? E.cueTimes(stepText(card, r), secs) : [] };
+}
 function resetTimer() {
   if (night.rounds && night.rounds.length) livenRounds(); // the timer needs the chosen time
   stopTimer(); timesUp = false;
   const r = curRound();
-  if (!r) tSec = 60;
-  else if (r.rooms) tSec = r.rooms * 60;
-  else if (r.cards.some((c) => c.dare.steps)) tSec = Math.max(...r.cards.map((c) => partSecs(c, r))); // each story step: its own time, or 90 seconds
-  else tSec = Math.max(...r.cards.map((c) => c.dare.duration || 60));
-  if (r && !r.rooms) tSec = Math.max(30, Math.min(120, tSec)); // every dare: 30 seconds to 2 minutes
+  if (!r) clocks = [makeClock(60)];
+  else if (r.rooms) clocks = [makeClock(r.rooms * 60)];
+  else if (splitRound(r)) clocks = r.cards.map((c) => makeClock(clockSecs(c, r), c, r));
+  else clocks = [makeClock(Math.max(...r.cards.map((c) => clockSecs(c, r))), r.cards[0], r)]; // one dare, or the same dare side by side
+  buildTimerBar(); renderTimer();
+  if (autoTimer && r && !r.rooms) autoT = setTimeout(() => { if (night.phase === 'dare') { clocks.forEach((k, i) => { if (!k.iv && k.secs > 0) startClock(i); }); renderTimer(); } }, 2200);
+}
+function buildTimerBar() {
+  const r = curRound(), split = splitRound(r);
+  $('#timerBar').innerHTML = clocks.map((k, i) => `<div class="clock${split ? ' two' : ''}" id="tK${i}">
+    <div style="flex:1;min-width:0">${split ? `<div class="who">${r.cards[i].casting.people.map(nameHtml).join(' &amp; ')}</div>` : ''}
+      <div class="tdisp" id="tD${i}">00:00</div><div class="cue-note" id="tC${i}"></div></div>
+    <button class="btn-secondary" id="tP${i}" onclick="toggleClock(${i})" aria-label="Start or pause">▶</button>
+    ${split ? '' : `<button class="btn-secondary" onclick="resetClock(${i})" aria-label="Restart the clock">↻</button>`}</div>`).join('');
+}
+function startClock(i) {
+  const k = clocks[i]; if (!k || k.iv || !k.secs) return;
+  k.iv = setInterval(() => {
+    k.secs = Math.max(0, k.secs - 1);
+    const cue = k.cues.find((c) => c.at === k.total - k.secs);
+    if (cue && k.secs) chime(i, cue.say);
+    if (!k.secs) { clearInterval(k.iv); k.iv = null; k.up = true; clockUp(i); }
+    renderTimer();
+  }, 1000);
+}
+// a chime and a buzz at the moment the dare changes, with what to do on the clock
+function chime(i, say) {
+  const k = clocks[i]; k.cue = say; clearTimeout(k.cueT); k.cueT = setTimeout(() => { k.cue = ''; renderTimer(); }, 3500);
+  tone(1250, 0, .18); tone(1650, .2, .25);
+  try { navigator.vibrate && navigator.vibrate([90, 70, 90]); } catch {}
+}
+function clockUp(i) {
+  if (clocks.every((k) => k.up || !k.total)) return timeUp();
+  beep(); try { navigator.vibrate && navigator.vibrate(300); } catch {} // one pair's time is up; the other is still going
+}
+function toggleClock(i) { const k = clocks[i]; if (!k) return; if (k.iv) { clearInterval(k.iv); k.iv = null; } else { if (!k.secs) { k.secs = k.total; k.up = false; } startClock(i); } clearTimeout(autoT); renderTimer(); }
+function resetClock(i) { const k = clocks[i]; if (!k) return; clearInterval(k.iv); k.iv = null; k.secs = k.total; k.up = false; timesUp = false; clearTimeout(autoT); renderTimer(); }
+// start or pause every clock together (the single ▶, and the private-rooms button)
+function toggleTimer() {
+  if (!clocks.length) resetTimer();
+  if (clocks.some((k) => k.iv)) stopTimer(); else clocks.forEach((k, i) => { if (!k.secs) { k.secs = k.total; k.up = false; } startClock(i); });
   renderTimer();
-  if (autoTimer && r && !r.rooms) autoT = setTimeout(() => { if (night.phase === 'dare' && !tInt && tSec > 0) toggleTimer(); }, 2200);
 }
 function timeUp() {
   timesUp = true;
@@ -1351,22 +1472,24 @@ function callBack() {
   [0, 700, 1400, 2100].forEach((t) => setTimeout(beep, t));
   try { navigator.vibrate && navigator.vibrate([400, 200, 400, 200, 400]); } catch {}
 }
-function toggleTimer() {
-  if (tInt) { stopTimer(); return renderTimer(); }
-  if (!tSec) resetTimer();
-  tInt = setInterval(() => { tSec = Math.max(0, tSec - 1); renderTimer(); if (!tSec) { stopTimer(); timeUp(); renderTimer(); } }, 1000);
-  renderTimer();
-}
-function stopTimer() { clearTimeout(autoT); if (tInt) clearInterval(tInt); tInt = null; }
+function stopTimer() { clearTimeout(autoT); clocks.forEach((k) => { clearInterval(k.iv); k.iv = null; }); tInt = null; }
 function renderTimer() {
-  const d = $('#timerDisplay');
-  d.textContent = timesUp && !tSec ? "TIME'S UP" : `${String(Math.floor(tSec / 60)).padStart(2, '0')}:${String(tSec % 60).padStart(2, '0')}`;
-  d.style.color = timesUp && !tSec ? 'var(--pink)' : tSec <= 10 && tInt ? '#ff4444' : 'var(--cyan)';
-  $('#tPlay').textContent = tInt ? '⏸' : '▶';
+  tSec = clocks[0] ? clocks[0].secs : 0; tInt = clocks.some((k) => k.iv) ? 1 : null;
+  clocks.forEach((k, i) => {
+    const d = $('#tD' + i), p = $('#tP' + i), c = $('#tC' + i), box = $('#tK' + i); if (!d) return;
+    d.textContent = k.up && !k.secs ? "TIME'S UP" : `${String(Math.floor(k.secs / 60)).padStart(2, '0')}:${String(k.secs % 60).padStart(2, '0')}`;
+    d.style.color = k.up && !k.secs ? 'var(--pink)' : k.secs <= 10 && k.iv ? '#ff4444' : 'var(--cyan)';
+    p.textContent = k.iv ? '⏸' : '▶';
+    const next = k.cues.find((x) => x.at > k.total - k.secs);
+    c.textContent = k.cue || (next && k.iv ? `${next.say.replace('!', '')} at ${Math.floor((k.total - next.at) / 60)}:${String((k.total - next.at) % 60).padStart(2, '0')}` : '');
+    c.style.color = k.cue ? 'var(--pink)' : '#888';
+    box.classList.toggle('cueing', !!k.cue); box.classList.toggle('up', k.up && !k.secs);
+  });
 }
-function beep() {
-  try { const ac = new (window.AudioContext || window.webkitAudioContext)(), o = ac.createOscillator(), g = ac.createGain(); o.connect(g); g.connect(ac.destination); o.frequency.value = 800; g.gain.setValueAtTime(.3, ac.currentTime); g.gain.exponentialRampToValueAtTime(.01, ac.currentTime + .5); o.start(); o.stop(ac.currentTime + .5); } catch {}
+function tone(freq, at, len) {
+  try { const ac = tone.ac || (tone.ac = new (window.AudioContext || window.webkitAudioContext)()), o = ac.createOscillator(), g = ac.createGain(); o.connect(g); g.connect(ac.destination); o.frequency.value = freq; const t = ac.currentTime + at; g.gain.setValueAtTime(.3, t); g.gain.exponentialRampToValueAtTime(.01, t + len); o.start(t); o.stop(t + len); } catch {}
 }
+function beep() { tone(800, 0, .5); }
 
 // ---- stats ----
 function showStats() {
@@ -1380,7 +1503,13 @@ function showStats() {
   $('#statsModal').classList.add('on');
 }
 
-window.addEventListener('resize', () => { if ($('#gameScreen').classList.contains('active')) fitText(); });
+// the pinned dock gets its backing only while the page is scrolled so that something is behind it
+function dockFloat() {
+  const d = $('#dock'); if (!d) return;
+  d.classList.toggle('floating', d.classList.contains('pinned') && document.documentElement.scrollHeight - window.scrollY - window.innerHeight > 4);
+}
+window.addEventListener('scroll', dockFloat, { passive: true });
+window.addEventListener('resize', () => { dockFloat(); if ($('#gameScreen').classList.contains('active')) fitText(); });
 renderStart();
 loadRepoDeck();
 </script>

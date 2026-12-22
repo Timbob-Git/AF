@@ -791,6 +791,41 @@
     return v;
   }
   const fillSlots = (text, v) => String(text).replace(/\[\[(\w+(?::[A-D])?)\]\]/g, (m, k) => (v && v[k] != null ? v[k] : m));
+  // ---------- cues: the moments inside a dare when something changes ----------
+  // "switching every 20 seconds", "at one minute, swap partners", "for one minute ... then ..." :
+  // returns [{at: seconds into the timer, say: 'Swap!'}] so the phone can chime at those moments.
+  const CUE_NUM = { a: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, ten: 10, fifteen: 15, twenty: 20, thirty: 30, 'forty-five': 45, sixty: 60, ninety: 90 };
+  const CUE_RE = /\b(?:(half a minute)|(a minute and a half)|(two and a half minutes)|(a|one|two|three|four|five|six|\d+) minutes?|(ten|fifteen|twenty|thirty|forty-five|sixty|ninety|\d+) seconds|(?:(one|two) more|the same again)(?! minutes?| seconds?))\b/gi;
+  function cueTimes(text, total) {
+    text = String(text || '');
+    if (!total || total < 20) return [];
+    const ph = [];
+    let prev = 0;
+    for (const m of text.matchAll(CUE_RE)) {
+      const [all, halfMin, minHalf, twoHalf, nMin, nSec, nMore] = m;
+      let v = halfMin ? 30 : minHalf ? 90 : twoHalf ? 150 : nMin ? (/\d/.test(nMin) ? +nMin : CUE_NUM[nMin.toLowerCase()]) * 60
+        : nSec ? (/\d/.test(nSec) ? +nSec : CUE_NUM[nSec.toLowerCase()]) : nMore ? CUE_NUM[nMore.toLowerCase()] * 60 : prev;
+      if (nMore && prev && prev < 60) v = prev; // "for forty-five seconds ... one more" means another of the same
+      if (!v) continue;
+      prev = v;
+      const before = text.slice(Math.max(0, m.index - 14), m.index).toLowerCase(), after = text.slice(m.index + all.length, m.index + all.length + 6).toLowerCase();
+      ph.push({ v, at: m.index, every: /every\s*$/.test(before), each: /^\s*each/.test(after), point: /\b(at|after)\s*$/.test(before) });
+    }
+    const low = text.toLowerCase();
+    const say = /\bswap/.test(low) ? 'Swap!' : /\bswitch/.test(low) ? 'Switch!' : /\border\b/.test(low) ? 'Next order!' : /hands? .* over|handover/.test(low) ? 'Hand over!' : /turns? it up|notch/.test(low) ? 'Turn it up!' : /take turns|'s turn|\bturn each|each way/.test(low) ? 'Change turns!' : 'Next!';
+    const marks = new Set();
+    const repeat = ph.find((p) => (p.every || p.each) && p.v >= 10 && p.v < total);
+    if (repeat) for (let t = repeat.v; t < total - 5; t += repeat.v) marks.add(t);
+    ph.filter((p) => p.point && p.v < total - 5).forEach((p) => marks.add(p.v));
+    if (!marks.size) {
+      // one part after another: the parts add up to the whole time
+      const parts = ph.filter((p) => !p.every && !p.each && !p.point);
+      const sum = parts.reduce((x, p) => x + p.v, 0);
+      if (parts.length >= 2 && Math.abs(sum - total) <= total * 0.12) { let t = 0; parts.slice(0, -1).forEach((p) => { t += p.v; marks.add(t); }); }
+    }
+    return [...marks].filter((t) => t >= 10 && t < total - 5).sort((x, y) => x - y).map((at) => ({ at, say }));
+  }
+
   // ---------- timers: every dare runs between 30 seconds and 2 minutes ----------
   const MIN_SECS = 30, MAX_SECS = 120;
   const NUM = { a: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, ten: 10, fifteen: 15, twenty: 20, thirty: 30, 'forty-five': 45, sixty: 60, ninety: 90 };
@@ -1228,7 +1263,7 @@
     castings, kindOf, spouseCheck, recordPlay, undoPlay, emptyStats, nextDare, partyNext, stagePool,
     blocker, kitAllows, render, generate, generateAll, generateNight, esc, defaultDuration,
     dealNight, substitute, levelCandidates, dealReport, addScenes, secsFromText,
-    SLOTS, slotKeys, vary, fillSlots, livingDare, liven, watchedSwap, FAMILIES, familyOf, fitTime, scaleTimes,
+    SLOTS, slotKeys, vary, fillSlots, livingDare, liven, watchedSwap, FAMILIES, familyOf, fitTime, scaleTimes, cueTimes,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.DareEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);
